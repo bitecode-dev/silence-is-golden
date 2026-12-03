@@ -43,6 +43,8 @@ def hook_environment(clean_environment: dict[str, str]) -> dict[str, str]:
         "bimq run --quick -- uv run ty check",
         "python3 -m mypy src",
         "ls\npytest",
+        "uv run --with pytest pytest -q",
+        "uv run --frozen --python=3.14 ruff check .",
     ],
 )
 def test_noisy_command_without_the_runner_is_refused(command, project_directory, hook_environment):
@@ -65,6 +67,7 @@ def test_noisy_command_without_the_runner_is_refused(command, project_directory,
         'git commit -m "make the tests pass"',
         "cat > notes.md <<'EOF'\nmake sure pytest runs\nnpm install\nEOF",
         "silence lint npm run lint && silence test npm test",
+        "uv run --with rich python script.py",
     ],
 )
 def test_quiet_or_harmless_command_is_allowed(command, project_directory, hook_environment):

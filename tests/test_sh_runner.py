@@ -182,6 +182,7 @@ def test_sigterm_stops_the_whole_command_tree(project_directory: Path, clean_env
         cwd=project_directory,
         env=clean_environment,
         stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         text=True,
     )
     time.sleep(1)
