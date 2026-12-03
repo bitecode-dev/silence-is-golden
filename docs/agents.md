@@ -5,14 +5,14 @@ The runner saves tokens only if the agent uses it every time. Three layers make 
 ## The Claude Code plugin
 
 ```text
-/plugin marketplace add ksamuel/silence-is-golden
+/plugin marketplace add bitecode-dev/silence-is-golden
 /plugin install silence-is-golden@silence-is-golden
 ```
 
 or from a terminal:
 
 ```sh
-claude plugin marketplace add ksamuel/silence-is-golden
+claude plugin marketplace add bitecode-dev/silence-is-golden
 claude plugin install silence-is-golden@silence-is-golden
 ```
 

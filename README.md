@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/ksamuel/silence-is-golden/main/assets/icon.svg" width="128" height="128" alt="A gold coin stamped with a terminal prompt whose output is struck through"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/assets/icon.svg" width="128" height="128" alt="A gold coin stamped with a terminal prompt whose output is struck through"></p>
 
 <h1 align="center">Silence is golden</h1>
 
@@ -45,8 +45,8 @@ npm install -g silence-is-golden-cli      # or: bun add -g silence-is-golden-cli
 Before the first release reaches PyPI and npm, install from GitHub:
 
 ```sh
-uv tool install git+https://github.com/ksamuel/silence-is-golden
-npm install -g github:ksamuel/silence-is-golden
+uv tool install git+https://github.com/bitecode-dev/silence-is-golden
+npm install -g github:bitecode-dev/silence-is-golden
 ```
 
 The runner is two plain scripts, `bin/silence` (POSIX sh: Linux, macOS, BSDs, WSL, Git Bash,
@@ -112,7 +112,7 @@ max_size = "20M"
 
 Options win over variables, variables over the repository's file, and that over yours.
 `silence --show-config` prints every setting, its value and where it came from. The details,
-and what differs on Windows, are in [docs/configuration.md](https://github.com/ksamuel/silence-is-golden/blob/main/docs/configuration.md).
+and what differs on Windows, are in [docs/configuration.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/configuration.md).
 
 ## Make your agent use it
 
@@ -120,7 +120,7 @@ Telling an agent once is not enough: it forgets, and it runs `pytest` bare the m
 test fails. This repository is also a Claude Code plugin that makes the runner the only way:
 
 ```text
-/plugin marketplace add ksamuel/silence-is-golden
+/plugin marketplace add bitecode-dev/silence-is-golden
 /plugin install silence-is-golden@silence-is-golden
 ```
 
@@ -130,14 +130,14 @@ test fails. This repository is also a Claude Code plugin that makes the runner t
   (grep for what the tail lacks, never the whole file);
 - two lines of **context** at session start name the runner, so the hook rarely has to say no.
 
-Other agents get the same rules from the snippet in [docs/agents.md](https://github.com/ksamuel/silence-is-golden/blob/main/docs/agents.md), to paste
+Other agents get the same rules from the snippet in [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md), to paste
 into your `AGENTS.md`, which also describes what the hook refuses and how to tune it.
 
 ## Documentation
 
-- [docs/configuration.md](https://github.com/ksamuel/silence-is-golden/blob/main/docs/configuration.md): settings, files, precedence, log rotation.
-- [docs/agents.md](https://github.com/ksamuel/silence-is-golden/blob/main/docs/agents.md): the plugin, the hook's rules, the `AGENTS.md` snippet.
-- [docs/windows.md](https://github.com/ksamuel/silence-is-golden/blob/main/docs/windows.md): the cmd.exe runner and what it does differently.
+- [docs/configuration.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/configuration.md): settings, files, precedence, log rotation.
+- [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md): the plugin, the hook's rules, the `AGENTS.md` snippet.
+- [docs/windows.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/windows.md): the cmd.exe runner and what it does differently.
 - `silence --help`.
 
 ## Licence

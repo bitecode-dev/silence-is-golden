@@ -18,8 +18,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ksamuel/silence-is-golden"
-Issues = "https://github.com/ksamuel/silence-is-golden/issues"
+Homepage = "https://github.com/bitecode-dev/silence-is-golden"
+Issues = "https://github.com/bitecode-dev/silence-is-golden/issues"
 
 [build-system]
 requires = ["hatchling>=1.27"]
