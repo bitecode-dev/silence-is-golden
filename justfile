@@ -2,6 +2,8 @@ silence := justfile_directory() / "bin/silence"
 
 # Cheap tier: format, lint and type checks of the whole codebase, seconds.
 quick:
+    @{{silence}} uv-sync uv sync --frozen
+    @{{silence}} bun-install bun install --frozen-lockfile
     @{{silence}} shellcheck sh -c "shellcheck bin/silence plugin/hooks/*.sh"
     @{{silence}} ruff-format uv run ruff format --check .
     @{{silence}} ruff uv run ruff check .

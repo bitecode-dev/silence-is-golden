@@ -44,6 +44,7 @@ def hook_environment(clean_environment: dict[str, str]) -> dict[str, str]:
         "python3 -m mypy src",
         "ls\npytest",
         "uv run --with pytest pytest -q",
+        "uvx --with pytest-xdist pytest -n 4",
         "uv run --frozen --python=3.14 ruff check .",
     ],
 )

@@ -150,11 +150,11 @@ normalized_commands=$(printf '%s\n' "$command_text" | awk '
                 sub(/^(bimq|bimproc) +run +([^ ]+ +)*-- +/, "")
             } while ($0 != before)
             if ($0 == "") next
-            # `uv run [options] <tool>`: drop the options (and the values of those that take
-            # one), so the tool after them is what gets matched.
+            # `uv run [options] <tool>` and `uvx [options] <tool>`: drop the options (and the
+            # values of those that take one), so the tool after them is what gets matched.
             word_count = split($0, words, " ")
-            if (words[1] == "uv" && words[2] == "run") {
-                word_index = 3
+            if ((words[1] == "uv" && words[2] == "run") || words[1] == "uvx") {
+                word_index = (words[1] == "uvx") ? 2 : 3
                 while (word_index <= word_count && words[word_index] ~ /^-/) {
                     if (words[word_index] !~ /=/ && words[word_index] ~ /^(--with|--with-editable|--with-requirements|--python|-p|--project|--package|--directory|--env-file|--group|--extra|--index|--default-index|--isolated-from|-w)$/) word_index++
                     word_index++
