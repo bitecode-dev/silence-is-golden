@@ -116,3 +116,10 @@ def test_session_start_names_the_runner(project_directory, hook_environment):
     )
 
     assert "`silence <label> <command...>`" in completed.stdout
+
+
+def test_suggestion_keeps_the_command_as_written_and_redirections_whole(project_directory, hook_environment):
+    completed = run_hook("uvx pytest -q 2>&1 | tail -n 40", project_directory, hook_environment)
+
+    assert completed.returncode == 2
+    assert "  silence pytest uvx pytest -q 2>&1\n" in completed.stderr

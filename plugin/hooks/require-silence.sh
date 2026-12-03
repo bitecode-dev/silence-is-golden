@@ -130,6 +130,8 @@ normalized_commands=$(printf '%s\n' "$command_text" | awk '
             }
             if (character == "\\") { segment = segment character substr(line, position + 1, 1); position++; continue }
             if (character == "\047" || character == "\"") { quote = character; segment = segment character; continue }
+            # `2>&1`, `>&2` and `&>` redirect: their & separates nothing.
+            if (character == "&" && (substr(line, position - 1, 1) == ">" || substr(line, position + 1, 1) == ">")) { segment = segment character; continue }
             if (character == ";" || character == "&" || character == "|") { print segment; segment = ""; continue }
             segment = segment character
         }
@@ -140,6 +142,8 @@ normalized_commands=$(printf '%s\n' "$command_text" | awk '
         {
             gsub(/[ \t\r]+/, " ")
             sub(/^[ (]+/, "")
+            sub(/ +$/, "")
+            original_command = $0
             # Prefixes: assignments, then wrappers, as long as one goes.
             do {
                 before = $0
@@ -165,12 +169,16 @@ normalized_commands=$(printf '%s\n' "$command_text" | awk '
             }
             split($0, words, " ")
             if (words[1] ~ /(^|\/)(silence|silence\.cmd|quiet\.sh)$/) { print "-"; next }
-            print
+            print $0 "\t" original_command
         }')
 
 refused_command=""
-while IFS= read -r normalized_command; do
-    [ "$normalized_command" != "-" ] || continue
+refused_original_command=""
+tab_character=$(printf '\t')
+while IFS= read -r command_line_entry; do
+    [ "$command_line_entry" != "-" ] || continue
+    normalized_command=${command_line_entry%%"$tab_character"*}
+    original_command=${command_line_entry#*"$tab_character"}
     printf '%s\n' "$normalized_command" | grep -Eq -e "$noisy_pattern" || continue
     case " $normalized_command " in
         *" --version "* | *" --help "* | *" -V "* | *" -h "*) continue ;;
@@ -179,6 +187,7 @@ while IFS= read -r normalized_command; do
         continue
     fi
     refused_command=$normalized_command
+    refused_original_command=$original_command
     break
 done <<EOF
 $normalized_commands
@@ -198,8 +207,8 @@ suggested_label=$(printf '%s\n' "$refused_command" | awk '{
     print label
 }')
 cat >&2 <<EOF
-silence-is-golden: \`$refused_command\` prints pages when it works. Run it through the quiet runner, so only its result line reaches your context:
-  silence $suggested_label $refused_command
+silence-is-golden: \`$refused_original_command\` prints pages when it works. Run it through the quiet runner, so only its result line reaches your context:
+  silence $suggested_label $refused_original_command
 On failure you get the log's last lines and its path (var/tmp/$suggested_label.log): grep it, never read it whole. Wrap each noisy command of a chain on its own.
 EOF
 exit 2
