@@ -1,0 +1,23 @@
+{
+  "name": "silence-is-golden-cli",
+  "version": "0.1.0",
+  "description": "Save money when using agents by telling your tools to shut up: run noisy commands with one line of output and the rest in a log.",
+  "keywords": ["agents", "tokens", "quiet", "wrapper", "logs", "ci", "claude-code"],
+  "homepage": "https://github.com/ksamuel/silence-is-golden",
+  "bugs": "https://github.com/ksamuel/silence-is-golden/issues",
+  "repository": {"type": "git", "url": "git+https://github.com/ksamuel/silence-is-golden.git"},
+  "license": "MIT",
+  "type": "module",
+  "bin": {"silence": "npm/dist/silence.js"},
+  "files": ["bin/silence", "bin/silence.cmd", "npm/dist/", "README.md", "LICENSE", "docs/", "assets/icon.svg"],
+  "engines": {"node": ">=18"},
+  "scripts": {
+    "build": "tsc -p npm",
+    "prepare": "tsc -p npm"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.0",
+    "oxlint": "^1.0.0",
+    "typescript": "^7.0.2"
+  }
+}

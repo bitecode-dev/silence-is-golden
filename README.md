@@ -1,3 +1,145 @@
-# Silence is golden
+<p align="center"><img src="assets/icon.svg" width="128" height="128" alt="A gold coin stamped with a terminal prompt whose output is struck through"></p>
 
-Save money when using agents by telling your tools to shut up.
+<h1 align="center">Silence is golden</h1>
+
+<p align="center"><strong>Save money when using agents by telling your tools to shut up.</strong></p>
+
+---
+
+A coding agent pays for every line a command prints: the line goes into its context and
+is paid for again on every later turn. A test suite that passes prints hundreds of dots, a
+build thousands of lines, an install a progress bar per package, and none of it is worth a
+token.
+
+`silence` runs one command with its output in a log file and prints one line instead:
+
+```text
+$ silence pytest uv run pytest -q
+ok   pytest (41s)
+```
+
+When it fails, you get the log's path and its last lines, which are usually all you need:
+
+```text
+$ silence pytest uv run pytest -q
+...  pytest 30s: ........................................F............... [ 45%]
+FAIL pytest (exit 1, 66s), full output: /home/me/app/var/tmp/pytest.log
+FAILED tests/test_billing.py::test_refund_rounds_down - assert 9.99 == 10.0
+1 failed, 412 passed in 65.80s
+```
+
+While a long step runs, one progress line every 30 seconds shows it is alive and how far it
+is (the log's latest percentage or `N/M` count), so a stuck run doesn't look like a quiet one.
+
+Everything else is passed through untouched: the command's environment, stdin, arguments,
+working directory and exit status are yours, and Ctrl-C or a SIGTERM stops the command and
+everything it started.
+
+## Install
+
+```sh
+uv tool install silence-is-golden         # or: pipx install silence-is-golden
+npm install -g silence-is-golden-cli      # or: bun add -g silence-is-golden-cli
+```
+
+Before the first release reaches PyPI and npm, install from GitHub:
+
+```sh
+uv tool install git+https://github.com/ksamuel/silence-is-golden
+npm install -g github:ksamuel/silence-is-golden
+```
+
+The runner is two plain scripts, `bin/silence` (POSIX sh: Linux, macOS, BSDs, WSL, Git Bash,
+busybox) and `bin/silence.cmd` (Windows cmd.exe). Nothing is compiled and nothing needs
+signing: no execution policy applies to a batch file. With uv or pip the script itself is
+what lands on your `PATH`; npm adds a small Node launcher that picks the right one. You can
+also copy the two files into your repository (`scripts/silence`, `scripts/silence.cmd`) and
+call them by path, so the repository works without anything installed.
+
+## Use
+
+```text
+silence [options] <label> <command> [args...]
+```
+
+The label names the step on the terminal and the log file: `<git toplevel>/var/tmp/<label>.log`
+(add `var/` to your `.gitignore`). The previous run's log is kept as `<label>.1.log`.
+
+```sh
+silence ruff uv run ruff check .
+silence install npm ci
+silence build cargo build --release
+TZ=UTC silence test npm test          # variables go before the runner
+silence -v e2e npx playwright test    # stream the output too, for a human watching
+```
+
+In a justfile, one runner call per step, so a gate prints one line per tool:
+
+```just
+quick:
+    @silence ruff-format uv run ruff format --check .
+    @silence ruff uv run ruff check .
+    @silence ty uv run ty check
+    @silence pytest uv run pytest -q
+```
+
+In CI (`CI` set, as GitHub Actions does) the output streams to the job log as well: there it
+is the only copy.
+
+## Configure
+
+Every setting has an option, an environment variable and a key in a settings file:
+
+| setting | option | variable | default |
+|---|---|---|---|
+| where logs go | `--log-dir DIR` | `SILENCE_LOG_DIR` | `{top}/var/tmp` |
+| lines printed on failure | `--tail N` | `SILENCE_TAIL` | `20` |
+| seconds between progress lines | `--every S` | `SILENCE_EVERY` | `30` (`0`: none) |
+| what a progress line looks for | `--progress RE` | `SILENCE_PROGRESS` | a percentage or `N/M` |
+| stream the output too | `-v` / `-q` | `SILENCE_VERBOSE` | on when `CI` is set |
+| previous logs kept per label | `--keep N` | `SILENCE_KEEP` | `1` |
+| delete previous logs older than | `--max-age DAYS` | `SILENCE_MAX_AGE` | `7` |
+| drop a previous log bigger than | `--max-size SIZE` | `SILENCE_MAX_SIZE` | `50M` |
+
+```toml
+# ~/.config/silence/config.toml (yours), or .silence.toml at the root of a repository
+log_dir = "~/.cache/silence/{project}"   # {top}: the git toplevel, {project}: its name
+tail = 30
+keep = 3
+max_age = 14
+max_size = "20M"
+```
+
+Options win over variables, variables over the repository's file, and that over yours.
+`silence --show-config` prints every setting, its value and where it came from. The details,
+and what differs on Windows, are in [docs/configuration.md](docs/configuration.md).
+
+## Make your agent use it
+
+Telling an agent once is not enough: it forgets, and it runs `pytest` bare the moment a
+test fails. This repository is also a Claude Code plugin that makes the runner the only way:
+
+```text
+/plugin marketplace add ksamuel/silence-is-golden
+/plugin install silence-is-golden@silence-is-golden
+```
+
+- a **hook** refuses a test suite, linter, type checker, build or install that does not go
+  through `silence`, and tells the agent the exact command to run instead;
+- a **skill** teaches it what to wrap, how to label steps, and how to read a log on failure
+  (grep for what the tail lacks, never the whole file);
+- two lines of **context** at session start name the runner, so the hook rarely has to say no.
+
+Other agents get the same rules from the snippet in [docs/agents.md](docs/agents.md), to paste
+into your `AGENTS.md`, which also describes what the hook refuses and how to tune it.
+
+## Documentation
+
+- [docs/configuration.md](docs/configuration.md): settings, files, precedence, log rotation.
+- [docs/agents.md](docs/agents.md): the plugin, the hook's rules, the `AGENTS.md` snippet.
+- [docs/windows.md](docs/windows.md): the cmd.exe runner and what it does differently.
+- `silence --help`.
+
+## Licence
+
+MIT.

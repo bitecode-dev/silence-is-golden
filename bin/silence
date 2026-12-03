@@ -1,0 +1,488 @@
+#!/bin/sh
+# silence: run one command with its output in a log file, to save tokens. One line on
+# success, the log's tail on failure, a progress line every 30 s while it runs.
+#
+# POSIX sh (dash, bash, zsh's sh mode, busybox ash, macOS /bin/sh). Its Windows twin is
+# silence.cmd, beside it. `silence --help` documents the options; docs/configuration.md
+# the settings, their sources and their precedence.
+set -u
+
+silence_version=0.1.0
+default_progress_pattern='[0-9]+ ?%|[0-9]+/[0-9]+'
+known_settings="log_dir tail every progress verbose keep max_age max_size"
+
+print_help() {
+    cat <<'EOF'
+usage: silence [options] <label> <command> [args...]
+
+Run <command> with its output in <log_dir>/<label>.log and print one line:
+  ok   <label> (12s)
+  FAIL <label> (exit 1, 66s), full output: <log>      followed by the log's last lines
+and, while it runs, one progress line every 30 s:
+  ...  <label> 30s: <the log's latest line holding a percentage or an N/M count>
+The exit status is the command's; its environment, stdin and working directory are
+yours. A signal (Ctrl-C, SIGTERM, SIGHUP) stops the command too.
+
+options (they go before the label; `--` may end them):
+  --log-dir DIR     where logs go (default {top}/var/tmp; {top} is the git toplevel,
+                    else the working directory; {project} its basename; ~ is $HOME)
+  --tail N          log lines printed on failure (default 20)
+  --every SECONDS   seconds between progress lines, 0 for none (default 30)
+  --progress REGEX  extended regex picking the progress line (default '[0-9]+ ?%|[0-9]+/[0-9]+')
+  -v, --verbose     stream the output to the terminal as well (default when CI is set)
+  -q, --quiet       do not stream, even when CI or VERBOSE is set
+  --keep N          previous runs' logs kept per label: <label>.1.log ... (default 1)
+  --max-age DAYS    delete previous runs' logs older than this, 0 for never (default 7)
+  --max-size SIZE   a previous run's log over this size is not kept (default 50M; K, M, G; 0 = no limit)
+  --config FILE     read this settings file last (also: SILENCE_CONFIG)
+  --show-config     print every setting, its value and where it came from, then exit
+  -h, --help        this help
+  -V, --version     the version
+
+Settings come from, lowest first: defaults, ~/.config/silence/config.toml,
+<top>/.silence.toml, the --config file, environment variables (SILENCE_LOG_DIR,
+SILENCE_TAIL, SILENCE_EVERY, SILENCE_PROGRESS, SILENCE_VERBOSE, SILENCE_KEEP,
+SILENCE_MAX_AGE, SILENCE_MAX_SIZE; the older QUIET_* names and VERBOSE/CI work too),
+then these options. Exit 2: usage error; 125: silence itself failed.
+EOF
+}
+
+fail_usage() {
+    printf 'silence: %s\n' "$1" >&2
+    echo 'usage: silence [options] <label> <command> [args...]   (silence --help)' >&2
+    exit 2
+}
+
+fail_internal() {
+    printf 'silence: %s\n' "$1" >&2
+    exit 125
+}
+
+is_known_setting() {
+    case " $known_settings " in
+        *" $1 "*) return 0 ;;
+    esac
+    return 1
+}
+
+# Record a setting's value and where it came from: set_setting <name> <value> <source>.
+set_setting() {
+    eval "setting_$1=\$2"
+    eval "source_$1=\$3"
+}
+
+get_setting() {
+    eval "printf '%s' \"\$setting_$1\""
+}
+
+get_setting_source() {
+    eval "printf '%s' \"\$source_$1\""
+}
+
+# Strip a value's TOML-style quotes: "..." (with \\ and \" unescaped) or '...' (literal).
+unquote_config_value() {
+    case $1 in
+        \"*\")
+            printf '%s' "$1" | sed -e 's/^"//' -e 's/"$//' -e 's/\\"/"/g' -e 's/\\\\/\\/g'
+            ;;
+        \'*\')
+            printf '%s' "$1" | sed -e "s/^'//" -e "s/'\$//"
+            ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
+
+# Read one settings file: `key = value` lines, `#` comment lines, blank lines.
+# Keys the hook uses (enforce*) are accepted and ignored here.
+load_settings_file() {
+    settings_file=$1
+    line_number=0
+    # shellcheck disable=SC2094  # set_setting only stores the value, it never writes the file
+    while IFS= read -r config_line <&4 || [ -n "$config_line" ]; do
+        line_number=$((line_number + 1))
+        trimmed_line=$(printf '%s' "$config_line" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+        case $trimmed_line in
+            '' | '#'*) continue ;;
+            *=*) ;;
+            *)
+                printf 'silence: %s:%s: not a "key = value" line, ignored\n' "$settings_file" "$line_number" >&2
+                continue
+                ;;
+        esac
+        config_key=$(printf '%s' "${trimmed_line%%=*}" | sed 's/[[:space:]]*$//')
+        config_value=$(printf '%s' "${trimmed_line#*=}" | sed 's/^[[:space:]]*//')
+        config_value=$(unquote_config_value "$config_value")
+        case $config_key in
+            enforce | enforce_extra | enforce_except) continue ;;
+        esac
+        if is_known_setting "$config_key"; then
+            set_setting "$config_key" "$config_value" "$settings_file"
+        else
+            printf 'silence: %s:%s: unknown setting "%s", ignored\n' "$settings_file" "$line_number" "$config_key" >&2
+        fi
+    done 4<"$settings_file"
+}
+
+# Apply an environment variable, or its older QUIET_* name, to a setting.
+load_setting_from_environment() {
+    for variable_name in "$2" "$3"; do
+        [ -n "$variable_name" ] || continue
+        if eval "[ -n \"\${$variable_name+set}\" ]"; then
+            eval "set_setting \"\$1\" \"\$$variable_name\" \"env $variable_name\""
+            return 0
+        fi
+    done
+}
+
+is_true() {
+    case $1 in
+        1 | true | TRUE | True | yes | YES | on | ON) return 0 ;;
+    esac
+    return 1
+}
+
+# Convert a size such as 50M, 512K, 2G or 1048576 to bytes; fails on anything else.
+size_in_bytes() {
+    size_number=$(printf '%s' "$1" | sed -n 's/^\([0-9][0-9]*\)[KkMmGg]\{0,1\}[Bb]\{0,1\}$/\1/p')
+    [ -n "$size_number" ] || return 1
+    case $1 in
+        *[Kk]*) echo $((size_number * 1024)) ;;
+        *[Mm]*) echo $((size_number * 1048576)) ;;
+        *[Gg]*) echo $((size_number * 1073741824)) ;;
+        *) echo "$size_number" ;;
+    esac
+}
+
+require_whole_number() {
+    case $2 in
+        '' | *[!0-9]*) fail_usage "$1 must be a whole number, got \"$2\" (from $3)" ;;
+    esac
+}
+
+# Move this label's earlier logs one step down: <label>.log becomes <label>.1.log and so on,
+# keeping `keep` of them; a log over max_size is dropped instead; logs of earlier runs (any
+# label) older than max_age days are deleted.
+rotate_label_logs() {
+    rotation_index=$keep_count
+    if [ "$rotation_index" -gt 0 ]; then
+        rm -f "$log_dir/$safe_label.$rotation_index.log"
+    fi
+    while [ "$rotation_index" -gt 1 ]; do
+        previous_index=$((rotation_index - 1))
+        if [ -f "$log_dir/$safe_label.$previous_index.log" ]; then
+            mv -f "$log_dir/$safe_label.$previous_index.log" "$log_dir/$safe_label.$rotation_index.log"
+        fi
+        rotation_index=$previous_index
+    done
+    if [ -f "$log" ]; then
+        previous_log_bytes=$(($(wc -c <"$log")))
+        if [ "$keep_count" -gt 0 ] && { [ "$max_size_bytes" -eq 0 ] || [ "$previous_log_bytes" -le "$max_size_bytes" ]; }; then
+            mv -f "$log" "$log_dir/$safe_label.1.log"
+        else
+            rm -f "$log"
+        fi
+    fi
+    if [ "$max_age_days" -gt 0 ]; then
+        find "$log_dir" -maxdepth 1 -type f -name '*.[0-9]*.log' -mtime +"$((max_age_days - 1))" \
+            -exec rm -f {} + 2>/dev/null
+    fi
+}
+
+# Print the command's latest progress from its log: the last line matching the progress
+# pattern, else the last non-empty line; carriage-return progress bars count as lines;
+# terminal escape and control codes are dropped (a runner's cursor-up or clear-line would
+# erase earlier lines; LC_ALL=C, or a UTF-8 sed's byte ranges match none of them); cut to
+# 100 characters.
+print_latest_progress_line() {
+    escape_character=$(printf '\033')
+    bell_character=$(printf '\007')
+    recent_lines=$(tail -c 4000 "$log" 2>/dev/null | tr '\r' '\n' |
+        LC_ALL=C sed -E -e "s,${escape_character}\\[[0-9;?]*[ -/]*[@-~],,g" \
+            -e "s,${escape_character}[]P^_][^${bell_character}${escape_character}]*(${bell_character}|${escape_character}\\\\)?,,g" \
+            -e "s,${escape_character}[()*+#].,,g" \
+            -e "s,${escape_character}.,,g" |
+        LC_ALL=C tr -d '\000-\010\013-\037\177' | grep -v '^[[:space:]]*$')
+    progress_line=$(printf '%s\n' "$recent_lines" | grep -E -e "$progress_pattern" 2>/dev/null | tail -n 1)
+    [ -n "$progress_line" ] || progress_line=$(printf '%s\n' "$recent_lines" | tail -n 1)
+    [ -n "$progress_line" ] || progress_line="(no output yet)"
+    progress_line=$(printf '%s' "$progress_line" | cut -c 1-100)
+    echo "...  $label $(($(date +%s) - start_seconds))s: $progress_line"
+}
+
+# Background loop printing a progress line every `every_seconds` until TERM.
+run_progress_watcher() {
+    sleep_pid=
+    trap 'kill "$sleep_pid" 2>/dev/null; exit 0' TERM
+    while :; do
+        sleep "$every_seconds" >/dev/null 2>&1 &
+        sleep_pid=$!
+        wait "$sleep_pid"
+        print_latest_progress_line
+    done
+}
+
+# Background loop copying the log's new bytes to the terminal, flushing the rest on TERM.
+run_log_streamer() {
+    sleep_pid=
+    streamed_bytes=0
+    is_stopping=""
+    trap 'is_stopping=1; kill "$sleep_pid" 2>/dev/null' TERM
+    while :; do
+        log_bytes=$(($(wc -c <"$log" 2>/dev/null || echo 0)))
+        if [ "$log_bytes" -gt "$streamed_bytes" ]; then
+            tail -c +"$((streamed_bytes + 1))" "$log" | head -c "$((log_bytes - streamed_bytes))"
+            streamed_bytes=$log_bytes
+        fi
+        [ -z "$is_stopping" ] || exit 0
+        { sleep 0.2 2>/dev/null || sleep 1; } >/dev/null 2>&1 &
+        sleep_pid=$!
+        wait "$sleep_pid"
+    done
+}
+
+# Print the pids of every process below $1 (children, grandchildren...), or only those
+# whose command name is $2, from one `ps` snapshot: one pass to index children by parent,
+# one walk from the root. Prints nothing where `ps -A -o` is missing (Git Bash): only the
+# command itself is signalled there.
+# shellcheck disable=SC2317  # called from the signal traps' function
+list_descendant_pids() {
+    ps -A -o pid= -o ppid= -o comm= 2>/dev/null | awk -v root_pid="$1" -v wanted_name="${2:-}" '
+        {
+            children_by_parent[$2] = children_by_parent[$2] " " $1
+            name_by_pid[$1] = $3
+        }
+        END {
+            queue[1] = root_pid; queue_end = 1
+            for (queue_start = 1; queue_start <= queue_end; queue_start++) {
+                child_count = split(children_by_parent[queue[queue_start]], child_pids, " ")
+                for (child_index = 1; child_index <= child_count; child_index++) {
+                    if (child_pids[child_index] in is_seen) continue
+                    is_seen[child_pids[child_index]] = 1
+                    queue[++queue_end] = child_pids[child_index]
+                    if (wanted_name == "" || name_by_pid[child_pids[child_index]] == wanted_name) print child_pids[child_index]
+                }
+            }
+        }'
+}
+
+# Stop the command and everything it started: a background job ignores SIGINT, and a
+# signal to the command alone would leave its children (`sh -c 'a; b'`) running.
+# shellcheck disable=SC2317  # called by the INT, TERM and HUP traps
+forward_signal_to_command() {
+    received_signal=$1
+    # shellcheck disable=SC2046  # one pid per word
+    kill -TERM "$command_pid" $(list_descendant_pids "$command_pid") 2>/dev/null
+}
+
+# --- options --------------------------------------------------------------------------
+explicit_config_file=${SILENCE_CONFIG:-}
+explicit_config_source="env SILENCE_CONFIG"
+is_show_config=""
+option_assignments=""
+while [ $# -gt 0 ]; do
+    option_name=$1
+    option_value=""
+    case $option_name in
+        --*=*)
+            option_value=${option_name#*=}
+            option_name=${option_name%%=*}
+            has_inline_value=1
+            ;;
+        *) has_inline_value="" ;;
+    esac
+    case $option_name in
+        --) shift; break ;;
+        -h | --help) print_help; exit 0 ;;
+        -V | --version) echo "silence $silence_version"; exit 0 ;;
+        --show-config) is_show_config=1; shift; continue ;;
+        -v | --verbose) option_assignments="$option_assignments verbose=true"; shift; continue ;;
+        -q | --quiet) option_assignments="$option_assignments verbose=false"; shift; continue ;;
+        --config | --log-dir | --tail | --every | --progress | --keep | --max-age | --max-size)
+            if [ -z "$has_inline_value" ]; then
+                [ $# -ge 2 ] || fail_usage "$option_name needs a value"
+                option_value=$2
+                shift
+            fi
+            shift
+            if [ "$option_name" = --config ]; then
+                explicit_config_file=$option_value
+                explicit_config_source="option --config"
+                continue
+            fi
+            setting_name=$(printf '%s' "${option_name#--}" | tr '-' '_')
+            # Values are applied after the files and the environment: keep them in
+            # numbered variables, the list only holds their names.
+            option_count=$(( ${option_count:-0} + 1 ))
+            eval "option_value_$option_count=\$option_value"
+            option_assignments="$option_assignments $setting_name=@$option_count"
+            ;;
+        -?*) fail_usage "unknown option $option_name" ;;
+        *) break ;;
+    esac
+done
+
+# --- settings: defaults, files, environment, options ----------------------------------
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=$(pwd)
+project=$(basename "$top")
+set_setting log_dir '{top}/var/tmp' default
+set_setting tail 20 default
+set_setting every 30 default
+set_setting progress "$default_progress_pattern" default
+set_setting verbose false default
+set_setting keep 1 default
+set_setting max_age 7 default
+set_setting max_size 50M default
+
+user_config_file="${XDG_CONFIG_HOME:-${HOME:-~}/.config}/silence/config.toml"
+project_config_file="$top/.silence.toml"
+config_files_report=""
+for candidate_file in "$user_config_file" "$project_config_file"; do
+    if [ -f "$candidate_file" ]; then
+        load_settings_file "$candidate_file"
+        config_files_report="$config_files_report
+  $candidate_file (read)"
+    else
+        config_files_report="$config_files_report
+  $candidate_file (none)"
+    fi
+done
+if [ -n "$explicit_config_file" ]; then
+    [ -f "$explicit_config_file" ] || fail_usage "no settings file $explicit_config_file ($explicit_config_source)"
+    load_settings_file "$explicit_config_file"
+    config_files_report="$config_files_report
+  $explicit_config_file (read, $explicit_config_source)"
+fi
+
+load_setting_from_environment log_dir SILENCE_LOG_DIR QUIET_LOG_DIR
+load_setting_from_environment tail SILENCE_TAIL QUIET_TAIL
+load_setting_from_environment every SILENCE_EVERY QUIET_EVERY
+load_setting_from_environment progress SILENCE_PROGRESS QUIET_PROGRESS
+load_setting_from_environment keep SILENCE_KEEP ""
+load_setting_from_environment max_age SILENCE_MAX_AGE ""
+load_setting_from_environment max_size SILENCE_MAX_SIZE ""
+if [ -n "${SILENCE_VERBOSE+set}" ]; then
+    set_setting verbose "$SILENCE_VERBOSE" "env SILENCE_VERBOSE"
+else
+    for variable_name in VERBOSE CI; do
+        variable_value=""
+        eval "variable_value=\${$variable_name:-}"
+        case $variable_value in
+            '' | 0 | false | FALSE | False | no) ;;
+            *)
+                set_setting verbose true "env $variable_name"
+                break
+                ;;
+        esac
+    done
+fi
+
+for option_assignment in $option_assignments; do
+    setting_name=${option_assignment%%=*}
+    setting_value=${option_assignment#*=}
+    case $setting_value in
+        @*) eval "setting_value=\$option_value_${setting_value#@}" ;;
+    esac
+    set_setting "$setting_name" "$setting_value" "option --$(printf '%s' "$setting_name" | tr '_' '-')"
+done
+
+if [ -n "$is_show_config" ]; then
+    echo "silence $silence_version"
+    echo "settings files, lowest precedence first:$config_files_report"
+    for setting_name in $known_settings; do
+        eval "printf '%-9s = %s   (%s)\n' \"\$setting_name\" \"\$setting_$setting_name\" \"\$source_$setting_name\""
+    done
+    echo "{top} = $top"
+    exit 0
+fi
+
+# --- validation -----------------------------------------------------------------------
+tail_lines=$(get_setting tail)
+every_seconds=$(get_setting every)
+keep_count=$(get_setting keep)
+max_age_days=$(get_setting max_age)
+require_whole_number tail "$tail_lines" "$(get_setting_source tail)"
+require_whole_number every "$every_seconds" "$(get_setting_source every)"
+require_whole_number keep "$keep_count" "$(get_setting_source keep)"
+require_whole_number max_age "$max_age_days" "$(get_setting_source max_age)"
+max_size_bytes=$(size_in_bytes "$(get_setting max_size)") ||
+    fail_usage "max_size must be a size such as 50M, 512K or 0, got \"$(get_setting max_size)\" (from $(get_setting_source max_size))"
+progress_pattern=$(get_setting progress)
+is_verbose=""
+if is_true "$(get_setting verbose)"; then is_verbose=1; fi
+
+[ $# -ge 2 ] || fail_usage "a label and a command are needed"
+label=$1
+shift
+
+log_dir=$(get_setting log_dir)
+# shellcheck disable=SC2088  # a literal ~/ prefix in the setting, expanded here
+case $log_dir in
+    '~') log_dir=${HOME:-} ;;
+    '~/'*) log_dir=${HOME:-}/${log_dir#'~/'} ;;
+esac
+while :; do
+    case $log_dir in
+        *'{top}'*) log_dir=${log_dir%%'{top}'*}$top${log_dir#*'{top}'} ;;
+        *'{project}'*) log_dir=${log_dir%%'{project}'*}$project${log_dir#*'{project}'} ;;
+        *) break ;;
+    esac
+done
+case $log_dir in
+    /*) ;;
+    *) log_dir=$top/$log_dir ;;
+esac
+mkdir -p "$log_dir" 2>/dev/null || fail_internal "cannot create the log directory $log_dir"
+safe_label=$(printf '%s' "$label" | tr '/\\:*?"<>| ' '----------')
+log=$log_dir/$safe_label.log
+rotate_label_logs
+: >"$log" 2>/dev/null || fail_internal "cannot write $log"
+
+# --- run --------------------------------------------------------------------------------
+start_seconds=$(date +%s)
+received_signal=""
+# The command reads this script's stdin: a background job of a non-interactive shell
+# otherwise gets /dev/null, so it goes through descriptor 3 (closed when there is none).
+if true <&0 2>/dev/null; then exec 3<&0; else exec 3</dev/null; fi
+"$@" <&3 3<&- >"$log" 2>&1 &
+command_pid=$!
+exec 3<&-
+trap 'forward_signal_to_command INT' INT
+trap 'forward_signal_to_command TERM' TERM
+trap 'forward_signal_to_command HUP' HUP
+
+watcher_pid=""
+if [ -n "$is_verbose" ]; then
+    run_log_streamer &
+    watcher_pid=$!
+elif [ "$every_seconds" -gt 0 ]; then
+    run_progress_watcher &
+    watcher_pid=$!
+fi
+
+# `wait` returns early when a trapped signal arrives: wait again until the command is reaped.
+wait "$command_pid"
+status=$?
+while kill -0 "$command_pid" 2>/dev/null; do
+    wait "$command_pid"
+    status=$?
+done
+if [ -n "$watcher_pid" ]; then
+    # Its sleep too: busybox's `wait` is not cut short by the watcher's TERM trap.
+    # shellcheck disable=SC2046  # one pid per word
+    kill -TERM "$watcher_pid" $(list_descendant_pids "$watcher_pid" sleep) 2>/dev/null
+    wait "$watcher_pid" 2>/dev/null
+fi
+elapsed_seconds=$(($(date +%s) - start_seconds))
+
+case $received_signal in
+    INT) status=130 ;;
+    TERM) status=143 ;;
+    HUP) status=129 ;;
+esac
+if [ "$status" -eq 0 ]; then
+    echo "ok   $label (${elapsed_seconds}s)"
+else
+    echo "FAIL $label (exit $status, ${elapsed_seconds}s), full output: $log"
+    [ -n "$is_verbose" ] || [ "$tail_lines" -eq 0 ] || tail -n "$tail_lines" "$log"
+fi
+exit "$status"

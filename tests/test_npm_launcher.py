@@ -1,0 +1,70 @@
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from conftest import REPOSITORY_ROOT
+
+LAUNCHER_PATH = REPOSITORY_ROOT / "npm" / "dist" / "silence.js"
+RUNNER_MODULE_PATH = REPOSITORY_ROOT / "npm" / "dist" / "runner.js"
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("node") is None or not LAUNCHER_PATH.exists(), reason="needs node and `bun run build`"
+)
+
+
+def call_runner_module(expression: str) -> object:
+    script = (
+        f"import * as runner from {json.dumps(RUNNER_MODULE_PATH.as_uri())}; console.log(JSON.stringify({expression}));"
+    )
+    completed = subprocess.run(
+        ["node", "--input-type=module", "-e", script], capture_output=True, text=True, check=True
+    )
+    return json.loads(completed.stdout)
+
+
+def test_launcher_passes_arguments_environment_stdin_and_exit_status(project_directory: Path, clean_environment):
+    completed = subprocess.run(
+        ["node", str(LAUNCHER_PATH), "via-npm", "sh", "-c", 'read line; echo "$line $MY_VARIABLE"; exit 4'],
+        cwd=project_directory,
+        env={**clean_environment, "MY_VARIABLE": "kept"},
+        input="from-stdin\n",
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert completed.returncode == 4
+    assert completed.stdout.startswith("FAIL via-npm (exit 4")
+    assert (project_directory / "var/tmp/via-npm.log").read_text() == "from-stdin kept\n"
+
+
+@pytest.mark.parametrize(
+    ("platform", "environment", "expected_runner_kind"),
+    [
+        ("linux", {}, "sh"),
+        ("darwin", {}, "sh"),
+        ("win32", {}, "cmd"),
+        ("win32", {"MSYSTEM": "MINGW64"}, "sh"),
+        ("win32", {"SILENCE_SHELL": "sh"}, "sh"),
+        ("linux", {"SILENCE_SHELL": "cmd"}, "cmd"),
+        ("linux", {"SILENCE_SHELL": "fish"}, "sh"),
+    ],
+)
+def test_runner_kind_follows_platform_and_overrides(platform, environment, expected_runner_kind):
+    chosen = call_runner_module(f"runner.chooseRunnerKind({json.dumps(platform)}, {json.dumps(environment)})")
+
+    assert chosen == expected_runner_kind
+
+
+def test_cmd_invocation_quotes_only_what_cmd_would_split_or_interpret():
+    invocation = call_runner_module(
+        'runner.buildRunnerInvocation("cmd", "C:\\\\pkg", ["test", "npm", "run", "a b", "x&y", "say \\"hi\\"", ""])'
+    )
+
+    assert invocation == {
+        "program": "cmd.exe",
+        "programArguments": ["/d", "/s", "/c", '""C:\\pkg/bin/silence.cmd" test npm run "a b" "x&y" "say ""hi""" """'],
+        "isVerbatim": True,
+    }

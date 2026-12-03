@@ -1,0 +1,19 @@
+{
+  "name": "silence-is-golden",
+  "version": "0.1.0",
+  "description": "Make the agent run tests, linters, builds and installs through `silence`: one line on success, the log's tail on failure, the rest in a log file.",
+  "homepage": "https://github.com/ksamuel/silence-is-golden",
+  "repository": "https://github.com/ksamuel/silence-is-golden",
+  "license": "MIT",
+  "keywords": [
+    "tokens",
+    "quiet",
+    "logs",
+    "tests",
+    "hooks"
+  ],
+  "author": {
+    "name": "ksamuel",
+    "url": "https://github.com/ksamuel"
+  }
+}

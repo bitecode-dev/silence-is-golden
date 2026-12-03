@@ -1,0 +1,14 @@
+{
+  "name": "silence-is-golden",
+  "owner": {"name": "silence-is-golden"},
+  "metadata": {"description": "Save money when using agents by telling your tools to shut up."},
+  "plugins": [
+    {
+      "name": "silence-is-golden",
+      "source": "./plugin",
+      "description": "Make the agent run tests, linters, builds and installs through `silence`, and teach it to read the logs sparingly.",
+      "version": "0.1.0",
+      "category": "productivity"
+    }
+  ]
+}

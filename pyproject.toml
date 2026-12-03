@@ -1,0 +1,58 @@
+[project]
+name = "silence-is-golden"
+version = "0.1.0"
+description = "Save money when using agents by telling your tools to shut up: run noisy commands with one line of output and the rest in a log."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+keywords = ["agents", "tokens", "quiet", "wrapper", "logs", "ci", "claude-code"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Topic :: Software Development :: Build Tools",
+    "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Homepage = "https://github.com/ksamuel/silence-is-golden"
+Issues = "https://github.com/ksamuel/silence-is-golden/issues"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+# The runner is the sh script (and its cmd.exe twin): installed as plain scripts, so the
+# `silence` on PATH is the script itself, with no Python process in between.
+[tool.hatch.build.targets.wheel]
+packages = ["src/silence_is_golden"]
+
+[tool.hatch.build.targets.wheel.shared-scripts]
+"bin/silence" = "silence"
+"bin/silence.cmd" = "silence.cmd"
+
+[tool.hatch.build.targets.sdist]
+include = ["bin/", "src/", "plugin/", "docs/", "assets/", "README.md", "LICENSE"]
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.14", "ty>=0.0.1a30"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -p no:cacheprovider"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "PLC0415", "D", "ANN"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN"]
