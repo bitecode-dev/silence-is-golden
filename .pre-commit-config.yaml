@@ -1,0 +1,8 @@
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_stages: [pre-commit]
+repos:
+  - repo: local
+    hooks:
+      - {id: shellcheck, name: shellcheck, language: system, entry: shellcheck, types: [shell]}
+      - {id: no-agent-attribution, name: commit message · no agent attribution, language: script, entry: scripts/check_commit_msg.py, stages: [commit-msg]}
+      - {id: gate, name: just gate (instant when this tree passed), language: system, entry: just gate, pass_filenames: false, always_run: true, stages: [pre-push]}
