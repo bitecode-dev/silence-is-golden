@@ -72,13 +72,13 @@ dir /b var\tmp\big*
 del .silence.toml
 
 echo === usage-unknown-option
-call silence.cmd --frobnicate label cmd /c exit 0
+call silence.cmd --frobnicate label cmd /c exit 0 2>&1
 echo --- exit %errorlevel%
 echo === usage-bad-number
-call silence.cmd --tail many label cmd /c exit 0
+call silence.cmd --tail many label cmd /c exit 0 2>&1
 echo --- exit %errorlevel%
 echo === usage-no-command
-call silence.cmd only-a-label
+call silence.cmd only-a-label 2>&1
 echo --- exit %errorlevel%
 
 echo === missing-program

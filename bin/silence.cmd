@@ -195,6 +195,7 @@ set "_silence_run_id=%TEMP%\silence-!RANDOM!!RANDOM!"
 set "_silence_started_marker=!_silence_run_id!.started"
 set "_silence_done_marker=!_silence_run_id!.done"
 set "_silence_watcher_done_marker=!_silence_run_id!.watcher-done"
+set "_silence_waiting_marker=!_silence_run_id!.waiting"
 set "_silence_lock=!_silence_run_id!.lock"
 call :now_in_seconds _silence_start_seconds
 set "_silence_has_watcher="
@@ -208,13 +209,21 @@ type nul >"!_silence_done_marker!"
 call :now_in_seconds _silence_end_seconds
 set /a _silence_elapsed=_silence_end_seconds-_silence_start_seconds
 if !_silence_elapsed! lss 0 set /a _silence_elapsed+=86400
-rem Wait for the watcher's last lines, so none comes after the result line.
+rem Wait for the watcher's last lines, so none comes after the result line; a run shorter
+rem than one progress interval has none to wait for. The watcher removes the markers.
 if defined _silence_has_watcher (
-    set /a _silence_wait_rounds=0
-    if not defined _silence_is_verbose if !_silence_elapsed! lss !_silence_value_every! set /a _silence_wait_rounds=99
-    call :wait_for_watcher
+    set "_silence_is_waiting="
+    if defined _silence_is_verbose set "_silence_is_waiting=1"
+    if !_silence_elapsed! geq !_silence_value_every! set "_silence_is_waiting=1"
+    if defined _silence_is_waiting (
+        type nul >"!_silence_waiting_marker!"
+        set /a _silence_wait_rounds=0
+        call :wait_for_watcher
+        del "!_silence_waiting_marker!" "!_silence_watcher_done_marker!" 2>nul
+    )
+) else (
+    del "!_silence_started_marker!" "!_silence_done_marker!" "!_silence_lock!" 2>nul
 )
-del "!_silence_started_marker!" "!_silence_done_marker!" "!_silence_watcher_done_marker!" "!_silence_lock!" 2>nul
 
 if "!_silence_status!"=="0" (
     echo ok   !_silence_label! ^(!_silence_elapsed!s^)
@@ -251,7 +260,8 @@ if defined %~2 (
     call :set_setting %~1 "!%~2!" "env %~2"
     exit /b 0
 )
-if not "%~3"=="" if defined %~3 call :set_setting %~1 "!%~3!" "env %~3"
+if "%~3"=="" exit /b 0
+if defined %~3 call :set_setting %~1 "!%~3!" "env %~3"
 exit /b 0
 
 rem load_settings_file <file>: `key = value` lines, `#` comment lines, blank lines.
@@ -468,7 +478,8 @@ exit /b 2
 rem --- the watcher: a background copy of this script --------------------------------------
 rem It prints a progress line every `every` seconds (or streams the log when verbose) until
 rem the run's done marker appears, or until the lock is free after the run started (the
-rem main script was stopped), then writes its own done marker.
+rem main script was stopped), or the run never started within 30 s. Then it removes the
+rem run's markers, and writes its own done marker when the main script waits for it.
 :run_watcher
 setlocal EnableDelayedExpansion
 set /a _silence_watch_seconds=0, _silence_lines_printed=0
@@ -477,6 +488,8 @@ ping -n 2 127.0.0.1 >nul
 if exist "!_silence_done_marker!" goto :watch_finish
 if exist "!_silence_started_marker!" (
     2>nul (9>>"!_silence_lock!" call ) && goto :watch_finish
+) else (
+    if !_silence_watch_seconds! geq 30 goto :watch_finish
 )
 set /a _silence_watch_seconds+=1
 if defined _silence_is_verbose (
@@ -488,7 +501,8 @@ if defined _silence_is_verbose (
 goto :watch_loop
 :watch_finish
 if defined _silence_is_verbose call :print_log_from_line !_silence_lines_printed!
-type nul >"!_silence_watcher_done_marker!"
+del "!_silence_started_marker!" "!_silence_done_marker!" "!_silence_lock!" 2>nul
+if exist "!_silence_waiting_marker!" type nul >"!_silence_watcher_done_marker!"
 exit /b 0
 
 rem stream_new_log_lines: print the log's complete lines not printed yet (the last line may

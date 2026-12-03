@@ -28,7 +28,7 @@ gate *flags:
 
 # The cmd.exe runner on a real Windows 11 VM (opt-in, minutes): see tests/windows/README.md.
 windows-test:
-    tests/windows/run-on-vm.sh
+    bimq vm use sac-winvm --label 'silence.cmd cases' -- tests/windows/run-on-vm.sh
 
 # Install the git hooks (pre-commit, commit-msg, pre-push).
 hooks:

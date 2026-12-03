@@ -50,7 +50,8 @@ EXPECTATIONS: list[tuple[str, str]] = [
     ("usage-unknown-option", r"unknown option --frobnicate[\s\S]*--- exit 2$"),
     ("usage-bad-number", r"tail must be a whole number[\s\S]*--- exit 2$"),
     ("usage-no-command", r"a label and a command are needed[\s\S]*--- exit 2$"),
-    ("missing-program", r"\AFAIL missing \(exit 9009, \d+s\)[\s\S]*no-such-program-anywhere[\s\S]*--- exit 9009\n\Z"),
+    # cmd /c exits 1 for an unknown command, and says so in the log's tail.
+    ("missing-program", r"\AFAIL missing \(exit 1, \d+s\)[\s\S]*'no-such-program-anywhere' is not recognized[\s\S]*--- exit 1\n\Z"),
     ("label-with-slash", r"\Aweb-unit-tests\.log\n\Z"),
     ("fast", r"\Aok   fast \(\d+s\)\n--- exit 0\n\Z"),
     ("help", r"\Ausage: silence \[options\] <label> <command> \[args\.\.\.\][\s\S]*--- exit 0\n\Z"),
