@@ -55,8 +55,8 @@ jobs:
       - run: uv sync --frozen
       - run: bun install --frozen-lockfile
       - run: bun run build
-      # -v: the log names each test and the shell it ran under.
-      - run: uv run pytest -v
+      # -vv (the settings add -q): the log names each test and the shell it ran under.
+      - run: uv run pytest -vv
 
   # The cmd.exe runner's cases (what `just windows-test` runs in a VM), on a real Windows.
   windows-cmd-runner:
