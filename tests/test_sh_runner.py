@@ -7,7 +7,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from conftest import SH_RUNNER_PATH, read_shell_working_directory, with_forward_slashes
 
 
