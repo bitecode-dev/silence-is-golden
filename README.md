@@ -96,20 +96,6 @@ does](#make-your-agent-use-it). Other agents: paste the snippet from
 [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md)
 into your `AGENTS.md`.
 
-The latest unreleased version installs from GitHub:
-
-```sh
-uv tool install git+https://github.com/bitecode-dev/silence-is-golden
-npm install -g github:bitecode-dev/silence-is-golden
-```
-
-The runner is two plain scripts, `bin/silence` (POSIX sh: Linux, macOS, BSDs, WSL, Git Bash,
-busybox) and `bin/silence.cmd` (Windows cmd.exe). Nothing is compiled and nothing needs
-signing: no execution policy applies to a batch file. With uv or pip the script itself is
-what lands on your `PATH`; npm adds a small Node launcher that picks the right one. You can
-also copy the two files into your repository (`scripts/silence`, `scripts/silence.cmd`) and
-call them by path, so the repository works without anything installed.
-
 ## Use
 
 ```text
