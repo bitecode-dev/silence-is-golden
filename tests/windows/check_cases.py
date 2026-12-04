@@ -28,7 +28,7 @@ def split_cases(cases_output: str) -> dict[str, str]:
 
 # (case, regular expression its text must match), searched with re.MULTILINE.
 EXPECTATIONS: list[tuple[str, str]] = [
-    ("version", r"^silence 0\.1\.0\n--- exit 0$"),
+    ("version", r"^silence \d+\.\d+\.\d+\n--- exit 0$"),
     ("ok", r"\Aok   ok-step \(\d+s\)\n--- exit 0\n\Z"),
     ("ok-log", r"\Ahello\s*\n\Z"),
     (
