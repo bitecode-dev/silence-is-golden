@@ -36,7 +36,7 @@ jobs:
       - run: npm install --global @anthropic-ai/claude-code && claude plugin validate .
 
   # `just test`: the sh runner under every POSIX shell the system has (macOS: its /bin/sh,
-  # bash 3.2, and zsh; Windows: Git Bash's sh and dash), the hook, the installer, the npm
+  # bash 3.2, and zsh; Windows: Git Bash's sh and bash), the hook, the installer, the npm
   # launcher.
   tests:
     strategy:

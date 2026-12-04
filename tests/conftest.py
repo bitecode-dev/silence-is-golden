@@ -32,23 +32,24 @@ def list_posix_shell_commands() -> list[list[str]]:
 
     The system `sh` comes last, unless it is one of the others under another name (Debian's
     is dash): it is what the runner's `#!/bin/sh` gets, such as macOS's bash 3.2. On Windows,
-    the shells of Git for Windows (Git Bash), its sh among them.
+    Git for Windows' sh and bash (Git Bash).
 
     Returns:
         One command line per shell, to run a script with.
     """
     candidate_shell_commands = (["dash"], ["bash", "--posix"], ["busybox", "sh"], ["zsh", "--emulate", "sh"])
     if sys.platform == "win32":
-        # Git for Windows' own binaries, by full path: any other `bash` on PATH is WSL's
-        # launcher (System32, or an app alias in WindowsApps), and Git's bin\bash.exe is a
-        # wrapper around usr\bin\bash.exe that hangs on a pipe.
+        # Git for Windows' own sh and bash, by full path: what `#!/bin/sh` gets in Git Bash.
+        # Any other `bash` on PATH is WSL's launcher (System32, or an app alias in
+        # WindowsApps); Git's bin\bash.exe is a wrapper around usr\bin\bash.exe that hangs on
+        # a pipe; its dash is no shell a Windows user runs `silence` with (and hangs there).
         git_for_windows_root = find_git_for_windows_root()
         if git_for_windows_root is None:
             return []
         git_binaries_directory = git_for_windows_root / "usr" / "bin"
         shell_commands = [
             [str(git_binaries_directory / f"{shell_command[0]}.exe"), *shell_command[1:]]
-            for shell_command in (*candidate_shell_commands, ["sh"])
+            for shell_command in (["bash", "--posix"], ["sh"])
             if (git_binaries_directory / f"{shell_command[0]}.exe").exists()
         ]
         return shell_commands
