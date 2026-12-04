@@ -7,8 +7,10 @@
 #   silence  the same, plus the silence runner on PATH and the silence-is-golden plugin
 #
 # The agent gets an empty home: no memory, no settings, no instructions but the prompt. Its
-# Claude Code is the host's binary, logged in with the host's current access token, passed
-# through the environment and never written down.
+# Claude Code is the host's binary. It logs in with the credential the caller puts in the
+# environment, CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_API_KEY,
+# e.g. through `bwenv CLAUDE_CODE_OAUTH_TOKEN=<collection>/<item> -- run.sh ...`; it is passed
+# to the container by name, never written down.
 set -eu
 
 condition=${1:?usage: run.sh plain|silence <results_dir>}
@@ -32,8 +34,14 @@ case $condition in
     *) echo "run.sh: unknown condition '$condition' (plain or silence)" >&2; exit 2 ;;
 esac
 
-CLAUDE_CODE_OAUTH_TOKEN=$(python3 -c 'import json, pathlib; print(json.loads((pathlib.Path.home() / ".claude/.credentials.json").read_text())["claudeAiOauth"]["accessToken"])')
-export CLAUDE_CODE_OAUTH_TOKEN
+if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+    set -- "$@" --env CLAUDE_CODE_OAUTH_TOKEN
+elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+    set -- "$@" --env ANTHROPIC_API_KEY
+else
+    echo "run.sh: set CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY (see the header)" >&2
+    exit 2
+fi
 
 mkdir -p "$results_dir"
 # What this run used, next to its transcript: the clock, the project, the toolchain and the runner.
@@ -51,7 +59,7 @@ printf '{"condition": "%s", "started_at": "%s", "model": "%s", "claude_code_vers
     >"$results_dir/$condition.environment.json"
 # shellcheck disable=SC2086  # plugin_option is one word or none
 podman run --rm --cpus 8 --memory 8g \
-    --env CLAUDE_CODE_OAUTH_TOKEN --env DISABLE_AUTOUPDATER=1 --env CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+    --env DISABLE_AUTOUPDATER=1 --env CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
     "$@" "$image" \
     timeout 2400 claude -p --model "$model" --permission-mode bypassPermissions \
     --output-format stream-json --verbose $plugin_option "$prompt" \

@@ -13,13 +13,15 @@ version, into `<assets_dir>`.
 """
 
 import json
+import re
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 CONDITIONS = ("plain", "silence")
 CONDITION_LABEL_BY_CONDITION = {"plain": "Without silence", "silence": "With silence"}
-CREDENTIALS_PATH = Path.home() / ".claude" / ".credentials.json"
+# Anthropic API keys and OAuth tokens all start with this.
+ANTHROPIC_CREDENTIAL_PATTERN = re.compile(r"sk-ant-[A-Za-z0-9_-]{8,}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,23 +161,20 @@ def summarize_benchmark_session(results_dir: Path, condition: str) -> BenchmarkS
     )
 
 
-def ensure_no_access_token_in_results(results_dir: Path) -> None:
-    """Refuse to go on if the access token the sessions ran with appears in a result file.
+def ensure_no_credential_in_results(results_dir: Path) -> None:
+    """Refuse to go on if an Anthropic credential appears in a result file.
 
-    The sessions got the token in their environment; a session that printed its environment
-    would have put it in its transcript, which is meant to be published.
+    The sessions got their credential in their environment; a session that printed its
+    environment would have put it in its transcript, which is meant to be published.
 
     Args:
         results_dir: Directory holding the run's transcripts and environment files.
 
     Raises:
-        SystemExit: A result file contains the token (its name is given, never the token).
+        SystemExit: A result file contains a credential (its name is given, never the value).
     """
-    oauth_credentials = json.loads(CREDENTIALS_PATH.read_text())["claudeAiOauth"]
-    secret_values = [oauth_credentials["accessToken"], oauth_credentials["refreshToken"]]
     for result_file in results_dir.iterdir():
-        result_file_text = result_file.read_text(errors="replace")
-        if any(secret_value in result_file_text for secret_value in secret_values):
+        if ANTHROPIC_CREDENTIAL_PATTERN.search(result_file.read_text(errors="replace")):
             raise SystemExit(f"report.py: {result_file} contains a credential: do not publish it")
 
 
@@ -307,9 +306,7 @@ def write_benchmark_charts(sessions_by_condition: dict[str, BenchmarkSession], a
     environment = plain_session.environment
     what_ran = f"ripgrep {environment['ripgrep_version']} build + tests, {plain_session.model}"
     token_subtitle = f"{describe_change(plain_session.total_tokens, silence_session.total_tokens)} · {what_ran}"
-    time_subtitle = (
-        f"{describe_change(plain_session.duration_seconds, silence_session.duration_seconds)} · {what_ran}"
-    )
+    time_subtitle = f"{describe_change(plain_session.duration_seconds, silence_session.duration_seconds)} · {what_ran}"
     for theme_name, theme in (("light", LIGHT_THEME), ("dark", DARK_THEME)):
         token_chart = render_condition_comparison_chart(
             "Tokens the agent consumed",
@@ -338,10 +335,8 @@ def write_benchmark_charts(sessions_by_condition: dict[str, BenchmarkSession], a
 def main() -> None:
     """Summarize the benchmark in the given results directory and draw its charts."""
     results_dir, assets_dir = Path(sys.argv[1]), Path(sys.argv[2])
-    ensure_no_access_token_in_results(results_dir)
-    sessions_by_condition = {
-        condition: summarize_benchmark_session(results_dir, condition) for condition in CONDITIONS
-    }
+    ensure_no_credential_in_results(results_dir)
+    sessions_by_condition = {condition: summarize_benchmark_session(results_dir, condition) for condition in CONDITIONS}
     summary = {condition: asdict(session) for condition, session in sessions_by_condition.items()}
     (results_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     write_benchmark_charts(sessions_by_condition, assets_dir)
