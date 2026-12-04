@@ -1,0 +1,19 @@
+{
+  "description": "Gemini CLI extension hooks: refuse noisy shell commands not run through silence (the script is the Claude Code plugin's, shared).",
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "^run_shell_command$",
+        "hooks": [
+          {
+            "name": "require-silence",
+            "type": "command",
+            "command": "sh \"${extensionPath}/plugin/hooks/require-silence.sh\"",
+            "timeout": 10000,
+            "description": "Refuse test suites, linters, builds and installs not run as `silence <label> <command>`."
+          }
+        ]
+      }
+    ]
+  }
+}

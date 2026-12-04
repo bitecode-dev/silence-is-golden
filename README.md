@@ -65,36 +65,57 @@ The quickest way: give your coding agent this prompt.
 ```text
 Install silence-is-golden (https://github.com/bitecode-dev/silence-is-golden) and make it the
 way you run noisy commands here. Read its README, then:
-1. Install the `silence` runner with whichever this machine has: uv, npm, or the curl | sh line
-   (on Windows, uv or npm). Check that `silence --version` works in a new shell.
-2. If you are Claude Code, install its plugin: `claude plugin marketplace add
-   bitecode-dev/silence-is-golden`, then `claude plugin install silence-is-golden@silence-is-golden`,
-   and tell me to restart the session. Any other agent: add the snippet from its docs/agents.md
-   to this project's AGENTS.md.
+1. Install the `silence` runner with the README's curl line (macOS, Linux, WSL) or its
+   PowerShell line (Windows), unless uv or npm is the way this machine installs tools. Check
+   that `silence --version` works in a new shell.
+2. Install the agent plugin with the README's lines for the agent you are: Claude Code, Codex
+   or Gemini CLI, and tell me to restart the session. Any other agent: add the snippet from
+   its docs/agents.md to this project's AGENTS.md.
 3. From now on, run tests, linters, type checkers, builds and installs as
    `silence <label> <command...>`, and on a failure read only what the printed tail lacks.
 ```
 
-Or by hand:
+Or by hand. First the runner, which needs neither Python nor Node:
 
 ```sh
-# the runner, one of:
 curl -fsSL https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/install.sh | sh
-uv tool install silence-is-golden         # or: pipx install silence-is-golden
-npm install -g silence-is-golden-cli      # or: bun add -g silence-is-golden-cli
-# then, for Claude Code, the plugin that makes your agent use it (restart the session after):
-claude plugin marketplace add bitecode-dev/silence-is-golden
-claude plugin install silence-is-golden@silence-is-golden
 ```
 
-The curl line needs neither Python nor Node: it puts the released `silence` script in
-`~/.local/bin` (`SILENCE_INSTALL_DIR` changes the folder, `SILENCE_VERSION` the version;
-[install.sh](https://github.com/bitecode-dev/silence-is-golden/blob/main/install.sh)). On
-Windows, use uv or npm: they also install the cmd.exe runner. Inside a Claude Code session the
-plugin lines are `/plugin marketplace add …` and `/plugin install …`; [what the plugin
-does](#make-your-agent-use-it). Other agents: paste the snippet from
-[docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md)
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/install.ps1 | iex
+```
+
+Then the plugin for your agent, and restart its session:
+
+```sh
+# Claude Code (inside a session: /plugin marketplace add …, /plugin install …)
+claude plugin marketplace add bitecode-dev/silence-is-golden
+claude plugin install silence-is-golden@silence-is-golden
+# Codex (then trust the plugin's hooks once in /hooks)
+codex plugin marketplace add bitecode-dev/silence-is-golden
+codex plugin add silence-is-golden@silence-is-golden
+# Gemini CLI
+gemini extensions install https://github.com/bitecode-dev/silence-is-golden
+```
+
+The installers put the released runner in `~/.local/bin` (`%USERPROFILE%\.local\bin` on
+Windows, added to your user PATH, with both `silence.cmd` and the `silence` script that Git
+Bash runs); `SILENCE_INSTALL_DIR` changes the folder, `SILENCE_VERSION` the version
+([install.sh](https://github.com/bitecode-dev/silence-is-golden/blob/main/install.sh),
+[install.ps1](https://github.com/bitecode-dev/silence-is-golden/blob/main/install.ps1)).
+The plugins' hook is a POSIX sh script: on Windows it runs under Git Bash's `sh`, which Claude
+Code already requires; Codex and Gemini CLI need Git for Windows on PATH. Other agents: paste
+the snippet from [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md)
 into your `AGENTS.md`.
+
+If uv or npm is how you install tools, they work too, and update with the rest:
+
+```sh
+uv tool install silence-is-golden         # or: pipx install silence-is-golden
+npm install -g silence-is-golden-cli      # or: bun add -g silence-is-golden-cli
+```
 
 ## Use
 
@@ -161,17 +182,18 @@ and what differs on Windows, are in [docs/configuration.md](https://github.com/b
 ## Make your agent use it
 
 Telling an agent once is not enough: it forgets, and it runs `pytest` bare the moment a
-test fails. This repository is also a Claude Code plugin that makes the runner the only way
-(installed as shown in [Install](#install)):
+test fails. This repository is also a plugin for Claude Code and Codex, and an extension for
+Gemini CLI, that makes the runner the only way (installed as shown in [Install](#install)):
 
 - a **hook** refuses a test suite, linter, type checker, build or install that does not go
   through `silence`, and tells the agent the exact command to run instead;
 - a **skill** teaches it what to wrap, how to label steps, and how to read a log on failure
   (grep for what the tail lacks, never the whole file);
-- two lines of **context** at session start name the runner, so the hook rarely has to say no.
+- a few lines of **context** at session start name the runner, so the hook rarely has to say no.
 
-Other agents get the same rules from the snippet in [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md), to paste
-into your `AGENTS.md`, which also describes what the hook refuses and how to tune it.
+The three agents share one hook script and one skill. Other agents get the same rules from
+the snippet in [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md),
+to paste into your `AGENTS.md`; the page also describes what the hook refuses and how to tune it.
 
 ## Documentation
 

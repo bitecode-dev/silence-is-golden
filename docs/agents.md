@@ -1,6 +1,7 @@
 # Agents
 
-The runner saves tokens only if the agent uses it every time. Three layers make sure it does.
+The runner saves tokens only if the agent uses it every time. Three layers make sure it does,
+in Claude Code, Codex and Gemini CLI alike.
 
 ## The Claude Code plugin
 
@@ -36,6 +37,37 @@ The hooks are POSIX sh, so they run wherever Claude Code runs hooks, Windows inc
 runs them with Git Bash there). They do nothing until a runner is there: when neither
 `silence` is on the `PATH` nor `scripts/silence` is in the repository, every command is
 allowed.
+
+## Codex
+
+Codex reads the same plugin, from the same marketplace:
+
+```sh
+codex plugin marketplace add bitecode-dev/silence-is-golden
+codex plugin add silence-is-golden@silence-is-golden
+```
+
+It gets the same skill and the same two hooks: Codex calls its shell tool `Bash`, passes the
+command the same way and blocks on the same answer, and sets `CLAUDE_PLUGIN_ROOT` for plugin
+hooks. Codex runs a hook only once you trust it: open `/hooks` in the CLI after installing
+(and after each update that changes the hook). Its documentation warns that some tool paths
+can skip `PreToolUse`: the skill and the session-start context still apply there.
+
+## Gemini CLI
+
+```sh
+gemini extensions install https://github.com/bitecode-dev/silence-is-golden
+```
+
+The repository root is also a Gemini CLI extension (`gemini-extension.json`):
+
+- **`GEMINI.md`**, loaded as context in every session: the rules in a few lines, and the
+  skill imported after them.
+- **a `BeforeTool` hook on `run_shell_command`** (`hooks/hooks.json`) running the same hook
+  script: a refused command comes back to the agent with the command to run instead.
+
+On Windows, Codex and Gemini CLI run the hook with `sh`: install Git for Windows and keep its
+`usr\bin` (or `bin`) on PATH.
 
 ### What the hook refuses
 

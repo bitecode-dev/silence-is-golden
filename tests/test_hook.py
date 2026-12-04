@@ -141,3 +141,65 @@ def test_a_command_inside_another_one_is_refused_with_where_silence_goes(project
     assert completed.returncode == 2
     assert "  silence cargo-test cargo test\n" in completed.stderr
     assert "put silence in there" in completed.stderr
+
+
+# Each agent's tool call as its hook receives it: (agent, hook event, shell tool name).
+AGENT_SHELL_TOOL_CALLS = [
+    ("claude-code", "PreToolUse", "Bash"),
+    ("codex", "PreToolUse", "Bash"),
+    ("gemini-cli", "BeforeTool", "run_shell_command"),
+]
+
+
+def run_hook_as_agent(
+    command: str, hook_event: str, shell_tool_name: str, working_directory: Path, environment: dict[str, str]
+) -> subprocess.CompletedProcess[str]:
+    """Run the hook with one agent's shell tool call: the same script serves the three."""
+    hook_input = {
+        "session_id": "test",
+        "cwd": str(working_directory),
+        "hook_event_name": hook_event,
+        "tool_name": shell_tool_name,
+        "tool_input": {"command": command},
+    }
+    return subprocess.run(
+        ["sh", str(HOOK_PATH)],
+        input=json.dumps(hook_input),
+        capture_output=True,
+        text=True,
+        env=environment,
+        timeout=30,
+    )
+
+
+@pytest.mark.parametrize(("agent", "hook_event", "shell_tool_name"), AGENT_SHELL_TOOL_CALLS)
+def test_each_agent_is_refused_a_bare_test_suite_with_exit_2_and_the_reason_on_stderr(
+    agent: str, hook_event: str, shell_tool_name: str, tmp_path: Path, hook_environment: dict[str, str]
+):
+    result = run_hook_as_agent("uv run pytest", hook_event, shell_tool_name, tmp_path, hook_environment)
+
+    assert result.returncode == 2, agent
+    assert "silence pytest uv run pytest" in result.stderr
+    assert result.stdout == ""
+
+
+@pytest.mark.parametrize(("agent", "hook_event", "shell_tool_name"), AGENT_SHELL_TOOL_CALLS)
+def test_each_agent_may_run_a_wrapped_test_suite_and_the_hook_prints_nothing(
+    agent: str, hook_event: str, shell_tool_name: str, tmp_path: Path, hook_environment: dict[str, str]
+):
+    result = run_hook_as_agent("silence pytest uv run pytest", hook_event, shell_tool_name, tmp_path, hook_environment)
+
+    assert result.returncode == 0, agent
+    assert result.stdout == ""
+    assert result.stderr == ""
+
+
+def test_the_gemini_extension_runs_the_shared_hook_on_its_shell_tool():
+    gemini_hooks = json.loads((REPOSITORY_ROOT / "hooks" / "hooks.json").read_text())["hooks"]
+    (before_tool_group,) = gemini_hooks["BeforeTool"]
+    (hook_definition,) = before_tool_group["hooks"]
+
+    assert before_tool_group["matcher"] == "^run_shell_command$"
+    assert hook_definition["command"] == 'sh "${extensionPath}/plugin/hooks/require-silence.sh"'
+    assert (REPOSITORY_ROOT / "plugin" / "hooks" / "require-silence.sh").is_file()
+    assert hook_definition["timeout"] >= 1000, "Gemini counts timeouts in milliseconds"
