@@ -267,7 +267,7 @@ list_descendant_pids() {
 
 # Stop the command and everything it started: a background job ignores SIGINT, and a
 # signal to the command alone would leave its children (`sh -c 'a; b'`) running.
-# shellcheck disable=SC2317  # called by the INT, TERM and HUP traps
+# shellcheck disable=SC2317,SC2329  # called by the INT, TERM and HUP traps
 forward_signal_to_command() {
     received_signal=$1
     # shellcheck disable=SC2046  # one pid per word

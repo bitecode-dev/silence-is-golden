@@ -36,12 +36,14 @@ jobs:
       - run: npm install --global @anthropic-ai/claude-code && claude plugin validate .
 
   # `just test`: the sh runner under every POSIX shell the system has (macOS: its /bin/sh,
-  # bash 3.2, and zsh), the hook, the installer, the npm launcher.
+  # bash 3.2, and zsh), the hook, the installer, the npm launcher. Not on Windows: these
+  # tests assume a POSIX system (LF stdin, POSIX paths); Windows runs the cmd.exe runner's
+  # own cases below.
   tests:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -53,7 +55,8 @@ jobs:
       - run: uv sync --frozen
       - run: bun install --frozen-lockfile
       - run: bun run build
-      - run: uv run pytest -q
+      # -v: the log names each test and the shell it ran under.
+      - run: uv run pytest -v
 
   # The cmd.exe runner's cases (what `just windows-test` runs in a VM), on a real Windows.
   windows-cmd-runner:
