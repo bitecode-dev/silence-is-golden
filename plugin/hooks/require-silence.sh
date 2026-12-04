@@ -101,11 +101,13 @@ noisy_pattern="$noisy_pattern"'|^(\./gradlew|gradle|\./mvnw|mvn|make|ninja|cmake
 noisy_pattern="$noisy_pattern"'|^(docker|podman) (build|compose build|pull)( |$)'
 [ -z "$extra_pattern" ] || noisy_pattern="$noisy_pattern|$extra_pattern"
 
-# One line per command of the command line: split on ; & && | || and newlines outside
-# quotes; inside quotes (sh -c '...') stays with its command; here-document bodies are
-# text, not commands. Then prefixes go, the runner itself marks its command as fine ("-"),
-# and the others print as they will be matched.
-normalized_commands=$(printf '%s\n' "$command_text" | awk '
+# Read a command line on stdin and print one line per command: split on ; & && | || and
+# newlines outside quotes (a quoted argument stays with its command); here-document bodies
+# are text, not commands. Then prefixes go, the runner itself marks its command as fine
+# ("-"), a command run through another one (ssh, podman/docker exec, sh -c) prints as
+# "@inner<TAB><the command it runs>", and the others print as they will be matched.
+normalize_command_text() {
+awk '
     heredoc_end != "" {
         candidate = $0
         if (heredoc_strips_tabs) sub(/^\t+/, "", candidate)
@@ -138,7 +140,7 @@ normalized_commands=$(printf '%s\n' "$command_text" | awk '
         if (quote == "") { print segment; segment = "" } else segment = segment " "
     }
     END { if (segment != "") print segment }' |
-    awk '
+awk '
         {
             gsub(/[ \t\r]+/, " ")
             sub(/^[ (]+/, "")
@@ -169,14 +171,70 @@ normalized_commands=$(printf '%s\n' "$command_text" | awk '
             }
             split($0, words, " ")
             if (words[1] ~ /(^|\/)(silence|silence\.cmd|quiet\.sh)$/) { print "-"; next }
+            # A command that runs another one: `ssh [options] <host> <command>`,
+            # `podman|docker exec [options] <container> <command>`, `sh|bash -c <command>`.
+            # Its options are skipped (and the values of those that take one).
+            word_count = split($0, words, " ")
+            inner_start = 0
+            if (words[1] == "ssh") {
+                word_index = 2
+                while (word_index <= word_count && words[word_index] ~ /^-/) {
+                    if (words[word_index] ~ /^-[46AaCfGgKkMNnqsTtVvXxYy]*[BbcDEeFIiJLlmOoPpQRSWw]$/) word_index++
+                    word_index++
+                }
+                inner_start = word_index + 1
+            } else if ((words[1] == "podman" || words[1] == "docker") && words[2] == "exec") {
+                word_index = 3
+                while (word_index <= word_count && words[word_index] ~ /^-/) {
+                    if (words[word_index] ~ /^(-w|--workdir|-e|--env|-u|--user|--env-file|--detach-keys|--preserve-fds)$/) word_index++
+                    word_index++
+                }
+                inner_start = word_index + 1
+            } else if (words[1] ~ /^(sh|bash|dash|zsh|ksh)$/) {
+                word_index = 2
+                while (word_index <= word_count && words[word_index] ~ /^-[a-zA-Z]*$/ && words[word_index] !~ /c/) word_index++
+                if (words[word_index] ~ /^-[a-zA-Z]*c[a-zA-Z]*$/) inner_start = word_index + 1
+            }
+            if (inner_start > 0 && inner_start <= word_count) {
+                inner_command = words[inner_start]
+                for (word_index = inner_start + 1; word_index <= word_count; word_index++) inner_command = inner_command " " words[word_index]
+                # One quoted argument: the command is what is inside the quotes.
+                first_character = substr(inner_command, 1, 1)
+                if ((first_character == "\047" || first_character == "\"") && substr(inner_command, length(inner_command), 1) == first_character) {
+                    inner_command = substr(inner_command, 2, length(inner_command) - 2)
+                    if (first_character == "\"") gsub(/\\"/, "\"", inner_command)
+                }
+                print "@inner\t" inner_command
+                next
+            }
             print $0 "\t" original_command
-        }')
+        }'
+}
+
+# The commands of the line, then those they run, up to 4 levels deep (ssh to a host that
+# runs a container that runs sh -c ...).
+tab_character=$(printf '\t')
+normalized_commands=""
+nesting_depth=0
+command_text_to_split=$command_text
+while [ -n "$command_text_to_split" ] && [ "$nesting_depth" -lt 4 ]; do
+    split_commands=$(printf '%s\n' "$command_text_to_split" | normalize_command_text)
+    command_text_to_split=$(printf '%s\n' "$split_commands" | sed -n "s/^@inner$tab_character//p")
+    # Commands run inside another one are marked with a leading "~".
+    nesting_marker=""
+    [ "$nesting_depth" -eq 0 ] || nesting_marker="~"
+    normalized_commands="$normalized_commands
+$(printf '%s\n' "$split_commands" | grep -v "^@inner$tab_character" | sed "s/^/$nesting_marker/")"
+    nesting_depth=$((nesting_depth + 1))
+done
 
 refused_command=""
 refused_original_command=""
-tab_character=$(printf '\t')
+is_refused_command_nested=false
 while IFS= read -r command_line_entry; do
-    [ "$command_line_entry" != "-" ] || continue
+    is_nested_entry=false
+    case $command_line_entry in "~"*) is_nested_entry=true; command_line_entry=${command_line_entry#"~"} ;; esac
+    case $command_line_entry in "" | "-") continue ;; esac
     normalized_command=${command_line_entry%%"$tab_character"*}
     original_command=${command_line_entry#*"$tab_character"}
     printf '%s\n' "$normalized_command" | grep -Eq -e "$noisy_pattern" || continue
@@ -188,6 +246,7 @@ while IFS= read -r command_line_entry; do
     fi
     refused_command=$normalized_command
     refused_original_command=$original_command
+    is_refused_command_nested=$is_nested_entry
     break
 done <<EOF
 $normalized_commands
@@ -211,4 +270,9 @@ silence-is-golden: \`$refused_original_command\` prints pages when it works. Run
   silence $suggested_label $refused_original_command
 On failure you get the log's last lines and its path (var/tmp/$suggested_label.log): grep it, never read it whole. Wrap each noisy command of a chain on its own.
 EOF
+if [ "$is_refused_command_nested" = true ]; then
+    cat >&2 <<EOF
+It runs inside another command (ssh, a container, sh -c): put silence in there, next to the tool. If silence is missing on that side, install it there (uv tool install silence-is-golden, or copy its single script, bin/silence).
+EOF
+fi
 exit 2

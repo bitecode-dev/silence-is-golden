@@ -45,6 +45,11 @@ def hook_environment(clean_environment: dict[str, str]) -> dict[str, str]:
         "ls\npytest",
         "uv run --with pytest pytest -q",
         "uvx --with pytest-xdist pytest -n 4",
+        "podman exec bench sh -c 'cd /work/ripgrep && cargo test --workspace'",
+        "docker exec -it -w /app web pytest -q",
+        "ssh -p 2222 -o BatchMode=yes deploy@host 'cd app && npm ci'",
+        'bash -lc "cd /work && cargo build --release"',
+        "ssh host \"podman exec api sh -c 'uv run pytest'\"",
         "uv run --frozen --python=3.14 ruff check .",
     ],
 )
@@ -69,6 +74,11 @@ def test_noisy_command_without_the_runner_is_refused(command, project_directory,
         "cat > notes.md <<'EOF'\nmake sure pytest runs\nnpm install\nEOF",
         "silence lint npm run lint && silence test npm test",
         "uv run --with rich python script.py",
+        "podman exec bench sh -c 'cd /work/ripgrep && silence cargo-test cargo test'",
+        "ssh host ls -la /var/log",
+        "podman exec -w /work bench cat Cargo.toml",
+        "sh -c 'echo building'",
+        "silence remote-tests ssh host 'cargo test'",
     ],
 )
 def test_quiet_or_harmless_command_is_allowed(command, project_directory, hook_environment):
@@ -123,3 +133,11 @@ def test_suggestion_keeps_the_command_as_written_and_redirections_whole(project_
 
     assert completed.returncode == 2
     assert "  silence pytest uvx pytest -q 2>&1\n" in completed.stderr
+
+
+def test_a_command_inside_another_one_is_refused_with_where_silence_goes(project_directory, hook_environment):
+    completed = run_hook("podman exec bench sh -c 'cd /work && cargo test'", project_directory, hook_environment)
+
+    assert completed.returncode == 2
+    assert "  silence cargo-test cargo test\n" in completed.stderr
+    assert "put silence in there" in completed.stderr
