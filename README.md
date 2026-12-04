@@ -75,7 +75,7 @@ way you run noisy commands here. Read its README, then:
    `silence <label> <command...>`, and on a failure read only what the printed tail lacks.
 ```
 
-Or by hand:
+Or by hand, in two steps. First the runner, one of:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/install.sh | sh
@@ -87,6 +87,24 @@ Any one of them is enough. The first needs neither Python nor Node: it puts the 
 `silence` script in `~/.local/bin` (`SILENCE_INSTALL_DIR` changes the folder, `SILENCE_VERSION`
 the version; [install.sh](https://github.com/bitecode-dev/silence-is-golden/blob/main/install.sh)).
 On Windows, use uv or npm: they also install the cmd.exe runner.
+
+Then, for Claude Code, the plugin that makes your agent use it ([what it does](#make-your-agent-use-it)).
+Inside a Claude Code session:
+
+```text
+/plugin marketplace add bitecode-dev/silence-is-golden
+/plugin install silence-is-golden@silence-is-golden
+```
+
+or from a terminal, then restart the session:
+
+```sh
+claude plugin marketplace add bitecode-dev/silence-is-golden
+claude plugin install silence-is-golden@silence-is-golden
+```
+
+Other agents: paste the snippet from [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md)
+into your `AGENTS.md`.
 
 The latest unreleased version installs from GitHub:
 
@@ -163,12 +181,8 @@ and what differs on Windows, are in [docs/configuration.md](https://github.com/b
 ## Make your agent use it
 
 Telling an agent once is not enough: it forgets, and it runs `pytest` bare the moment a
-test fails. This repository is also a Claude Code plugin that makes the runner the only way:
-
-```text
-/plugin marketplace add bitecode-dev/silence-is-golden
-/plugin install silence-is-golden@silence-is-golden
-```
+test fails. This repository is also a Claude Code plugin that makes the runner the only way
+(installed as shown in [Install](#install)):
 
 - a **hook** refuses a test suite, linter, type checker, build or install that does not go
   through `silence`, and tells the agent the exact command to run instead;
