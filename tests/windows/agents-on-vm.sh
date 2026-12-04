@@ -49,7 +49,7 @@ bimproc run --name silence-winvm-agents -- "$sac_repository/scripts/winvm-sessio
         echo "=== cmd"
         "$SAC_WINVM" run "cmd /d /c \"cd /d C:\\sac && silence.cmd --version && silence.cmd from-cmd cmd /c echo hi\"" 2>&1 </dev/null
         echo "=== git-bash"
-        "$SAC_WINVM" run "C:\\git\\bin\\bash.exe -lc \"cd /c/sac && silence --version && silence from-bash echo hi\"" 2>&1 </dev/null
+        "$SAC_WINVM" run "C:\\git\\bin\\bash.exe -lc \"cd /c/sac && silence --version && silence from-bash echo hi; git init -q /c/sac/project && cd /c/sac/project && silence fails false\"" 2>&1 </dev/null
         for tool_call in bare wrapped; do
             echo "=== hook-$tool_call"
             "$SAC_WINVM" run "C:\\git\\bin\\bash.exe -l /c/sac/hook-check.sh $tool_call" 2>&1 </dev/null
@@ -80,6 +80,7 @@ check_part cmd "^silence $version"
 check_part cmd "^ok   from-cmd"
 check_part git-bash "^silence $version"
 check_part git-bash "^ok   from-bash"
+check_part git-bash "^FAIL fails \(exit 3, [0-9]+s\), full output: C:/sac/project/var/tmp/fails.log$"
 check_part hook-bare "silence pytest uv run pytest"
 check_part hook-bare "^exit 2$"
 check_part hook-wrapped "^exit 0$"

@@ -1,6 +1,6 @@
 {
   "name": "silence-is-golden-cli",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Save money when using agents by turning noisy commands into one line output + a log.",
   "keywords": ["agents", "tokens", "quiet", "wrapper", "logs", "ci", "claude-code"],
   "homepage": "https://github.com/bitecode-dev/silence-is-golden",

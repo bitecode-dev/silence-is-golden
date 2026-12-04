@@ -219,3 +219,11 @@ def test_descendant_lookup_handles_a_large_process_table():
 
     assert len(completed.stdout.splitlines()) == process_count - 1
     assert time.monotonic() - started < 10
+
+
+def test_a_windows_drive_log_dir_is_absolute_and_not_prefixed_with_the_project(run_silence, project_directory: Path):
+    # Git Bash on Windows: git rev-parse --show-toplevel prints C:/Users/..., not /c/Users/...
+    result = run_silence("fails", "sh", "-c", "exit 3", extra_environment={"SILENCE_LOG_DIR": "C:/logs"})
+
+    assert result.exit_status == 3
+    assert "full output: C:/logs/fails.log" in result.stdout
