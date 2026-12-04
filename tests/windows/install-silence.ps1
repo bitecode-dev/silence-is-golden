@@ -1,9 +1,13 @@
 # Install silence in the Windows VM the way a user would, from one registry:
 #   pypi  uv's official installer, then `uv tool install silence-is-golden==<version>`
-#   npm   Node's official zip (current LTS, into C:\node), then
+#   npm   Node's official zip (v22.22.1 unless given, into C:\node), then
 #         `npm install -g silence-is-golden-cli@<version>`
 # Run by install-from-registries.sh: powershell -ExecutionPolicy Bypass -File install-silence.ps1 <registry> <version>
-param([Parameter(Mandatory)][ValidateSet('pypi', 'npm')][string]$Registry, [Parameter(Mandatory)][string]$Version)
+param(
+    [Parameter(Mandatory)][ValidateSet('pypi', 'npm')][string]$Registry,
+    [Parameter(Mandatory)][string]$Version,
+    [string]$nodeRelease = 'v22.22.1'
+)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -12,8 +16,9 @@ if ($Registry -eq 'pypi') {
     $env:Path = "$HOME\.local\bin;$env:Path"
     uv tool install "silence-is-golden==$Version"
 } else {
-    $nodeRelease = (Invoke-RestMethod https://nodejs.org/dist/index.json | Where-Object { $_.lts } | Select-Object -First 1).version
-    Invoke-WebRequest "https://nodejs.org/dist/$nodeRelease/node-$nodeRelease-win-x64.zip" -OutFile "$env:TEMP\node.zip"
+    # Windows' own curl.exe: nodejs.org answered PowerShell's Invoke-WebRequest with 400.
+    curl.exe --fail --silent --show-error --location --output "$env:TEMP\node.zip" "https://nodejs.org/dist/$nodeRelease/node-$nodeRelease-win-x64.zip"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Expand-Archive "$env:TEMP\node.zip" -DestinationPath C:\ -Force
     if (Test-Path C:\node) { Remove-Item C:\node -Recurse -Force }
     Rename-Item "C:\node-$nodeRelease-win-x64" C:\node

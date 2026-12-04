@@ -28,8 +28,11 @@ bimproc run --name silence-winvm-registries -- "$sac_repository/scripts/winvm-se
         "$SAC_WINVM" push "$windows_tests_directory/$file" >/dev/null </dev/null
     done
     for registry in "$@"; do
-        "$SAC_WINVM" run "powershell -NoProfile -ExecutionPolicy Bypass -File C:\\sac\\install-silence.ps1 $registry $version" \
-            >"$output_directory/windows-$registry-install.txt" 2>&1 </dev/null || true
+        rm -f "$output_directory/windows-$registry-cases.txt"
+        if ! "$SAC_WINVM" run "powershell -NoProfile -ExecutionPolicy Bypass -File C:\\sac\\install-silence.ps1 $registry $version" \
+            >"$output_directory/windows-$registry-install.txt" 2>&1 </dev/null; then
+            continue
+        fi
         "$SAC_WINVM" run "cmd /d /c C:\\sac\\run-cases-installed.cmd $registry" \
             >"$output_directory/windows-$registry-cases.txt" 2>&1 </dev/null || true
     done
@@ -38,9 +41,15 @@ bimproc run --name silence-winvm-registries -- "$sac_repository/scripts/winvm-se
 failed_registries=""
 for registry in $registries; do
     cases_output="$output_directory/windows-$registry-cases.txt"
-    found_line=$(grep -m 1 '^found ' "$cases_output" 2>/dev/null | tr -d '\r' || true)
-    echo "== $registry $version: ${found_line:-no cases output}"
-    if ! python3 "$windows_tests_directory/check_cases.py" "$cases_output"; then
+    if [ ! -f "$cases_output" ]; then
+        printf '== %s %s: the install failed\n' "$registry" "$version"
+        failed_registries="$failed_registries $registry"
+        echo "   install log: $output_directory/windows-$registry-install.txt"
+        continue
+    fi
+    found_line=$(grep -m 1 '^found ' "$cases_output" | tr -d '\r' || true)
+    printf '== %s %s: %s\n' "$registry" "$version" "${found_line:-no cases output}"
+    if grep -q '^not the ' "$cases_output" || ! python3 "$windows_tests_directory/check_cases.py" "$cases_output"; then
         failed_registries="$failed_registries $registry"
         echo "   install log: $output_directory/windows-$registry-install.txt"
     fi
