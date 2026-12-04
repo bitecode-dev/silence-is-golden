@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="168" viewBox="0 0 680 168" role="img" aria-label="Time the agent took: −23% · ripgrep 16.0.0 build + tests, claude-opus-5-5">
+<rect width="100%" height="100%" rx="8" fill="#191919"/>
+<text x="16" y="30" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#efefef">Time the agent took</text>
+<text x="16" y="52" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="13" fill="#9c9c9c">−23% · ripgrep 16.0.0 build + tests, claude-opus-5-5</text>
+<text x="156" y="90.0" text-anchor="end" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="14" fill="#efefef">Without silence</text>
+<path fill="#e76624" d="M166.0,70.0 H458.0 Q462.0,70.0 462.0,74.0 V96.0 Q462.0,100.0 458.0,100.0 H166.0 Z"/>
+<text x="470.0" y="90.0" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="14" fill="#efefef">1 min 13 s · 5 turns</text>
+<text x="156" y="134.0" text-anchor="end" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="14" fill="#efefef">With silence</text>
+<path fill="#338ced" d="M166.0,114.0 H388.9 Q392.9,114.0 392.9,118.0 V140.0 Q392.9,144.0 388.9,144.0 H166.0 Z"/>
+<text x="400.9" y="134.0" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="14" fill="#efefef">0 min 56 s · 6 turns</text>
+<line x1="166" y1="66" x2="166" y2="148" stroke="#4a4a4a" stroke-width="1"/>
+</svg>

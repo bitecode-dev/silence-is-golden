@@ -101,7 +101,11 @@ def count_tool_calls_and_output_characters(transcript_events: list[dict]) -> tup
     tool_call_count = 0
     tool_output_characters = 0
     for transcript_event in transcript_events:
-        message_content = (transcript_event.get("message") or {}).get("content")
+        # Some events carry a message string, not a message object.
+        transcript_message = transcript_event.get("message")
+        if not isinstance(transcript_message, dict):
+            continue
+        message_content = transcript_message.get("content")
         if not isinstance(message_content, list):
             continue
         for content_block in message_content:

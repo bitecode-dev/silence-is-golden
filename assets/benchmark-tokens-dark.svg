@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="168" viewBox="0 0 680 168" role="img" aria-label="Tokens the agent consumed: +15% · ripgrep 16.0.0 build + tests, claude-opus-5-5">
+<rect width="100%" height="100%" rx="8" fill="#191919"/>
+<text x="16" y="30" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="#efefef">Tokens the agent consumed</text>
+<text x="16" y="52" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="13" fill="#9c9c9c">+15% · ripgrep 16.0.0 build + tests, claude-opus-5-5</text>
+<text x="156" y="90.0" text-anchor="end" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="14" fill="#efefef">Without silence</text>
+<path fill="#e76624" d="M166.0,70.0 H418.7 Q422.7,70.0 422.7,74.0 V96.0 Q422.7,100.0 418.7,100.0 H166.0 Z"/>
+<text x="430.7" y="90.0" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="14" fill="#efefef">104k tokens · $0.13</text>
+<text x="156" y="134.0" text-anchor="end" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="14" fill="#efefef">With silence</text>
+<path fill="#338ced" d="M166.0,114.0 H458.0 Q462.0,114.0 462.0,118.0 V140.0 Q462.0,144.0 458.0,144.0 H166.0 Z"/>
+<text x="470.0" y="134.0" font-family="-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="14" fill="#efefef">120k tokens · $0.11</text>
+<line x1="166" y1="66" x2="166" y2="148" stroke="#4a4a4a" stroke-width="1"/>
+</svg>
