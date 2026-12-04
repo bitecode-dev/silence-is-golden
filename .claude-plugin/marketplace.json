@@ -7,7 +7,7 @@
       "name": "silence-is-golden",
       "source": "./plugin",
       "description": "Make the agent run tests, linters, builds and installs through `silence`, and teach it to read the logs sparingly.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "category": "productivity"
     }
   ]

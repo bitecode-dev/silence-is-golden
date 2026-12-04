@@ -7,7 +7,7 @@
 # the settings, their sources and their precedence.
 set -u
 
-silence_version=0.1.1
+silence_version=0.1.2
 default_progress_pattern='[0-9]+ ?%|[0-9]+/[0-9]+'
 known_settings="log_dir tail every progress verbose keep max_age max_size"
 
@@ -452,10 +452,10 @@ trap 'forward_signal_to_command HUP' HUP
 
 watcher_pid=""
 if [ -n "$is_verbose" ]; then
-    run_log_streamer &
+    run_log_streamer 2>/dev/null &
     watcher_pid=$!
 elif [ "$every_seconds" -gt 0 ]; then
-    run_progress_watcher &
+    run_progress_watcher 2>/dev/null &
     watcher_pid=$!
 fi
 

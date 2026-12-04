@@ -13,7 +13,17 @@ def test_success_prints_one_line_and_logs_the_output(run_silence, project_direct
 
     assert result.exit_status == 0
     assert re.fullmatch(r"ok   greet \(\d+s\)\n", result.stdout)
+    assert result.stderr == ""
     assert (project_directory / "var/tmp/greet.log").read_text() == "hello\noops\n"
+
+
+def test_stopping_the_progress_watcher_prints_nothing(run_silence):
+    # Stopped while it sleeps, dash's watcher used to print "Terminated" (one run in three).
+    for _ in range(4):
+        result = run_silence("--every", "1", "slow", "sleep", "1.4")
+
+        assert result.exit_status == 0
+        assert result.stderr == ""
 
 
 def test_failure_prints_the_log_path_and_its_tail_and_keeps_the_exit_status(run_silence, project_directory: Path):
