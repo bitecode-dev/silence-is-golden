@@ -20,6 +20,9 @@ $packageDirectory = 'C:\sac\registry\silence-is-golden-cli'
 New-Item -ItemType Directory -Path "$packageDirectory\-" -Force | Out-Null
 Copy-Item C:\sac\latest.json "$packageDirectory\latest" -Force
 Copy-Item C:\sac\package.tgz "$packageDirectory\-\silence-is-golden-cli-$Version.tgz" -Force
+# install.cmd reads the latest version from npm's dist-tags endpoint
+New-Item -ItemType Directory -Path 'C:\sac\registry\-\package\silence-is-golden-cli' -Force | Out-Null
+Set-Content 'C:\sac\registry\-\package\silence-is-golden-cli\dist-tags' "{`"latest`":`"$Version`"}" -NoNewline -Encoding ascii
 $env:SILENCE_REGISTRY = 'file:///C:/sac/registry'
 Get-Content C:\sac\install.ps1 -Raw | Invoke-Expression
 $runnerFolder = Join-Path $env:USERPROFILE '.local\bin'

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Check, in a clean Windows 11 VM, what a Claude Code user gets from the README:
-# install.ps1 (from this checkout's npm package), silence from cmd.exe and from Git Bash,
+# install.ps1 and install.cmd (from this checkout's npm package; install.cmd with LF line
+# endings, as GitHub serves it raw), silence from cmd.exe and from Git Bash,
 # Claude Code with the plugin, and the plugin's hook refusing a bare test suite and letting a
 # wrapped one through (fed a tool call as Claude Code sends it, run by Git Bash's sh).
 #
@@ -28,6 +29,8 @@ printf '{"name": "silence-is-golden-cli", "version": "%s"}\n' "$version" >"$pack
 write_tool_call() {
     printf '{"session_id": "vm", "cwd": "C:/sac", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "%s"}}\n' "$2" >"$package_directory/$1"
 }
+# install.cmd as raw.githubusercontent.com serves it: the repository's LF line endings.
+tr -d '\r' <"$repository_root/install.cmd" >"$package_directory/install-lf.cmd"
 write_tool_call bare-tool-call.json "uv run pytest"
 write_tool_call wrapped-tool-call.json "silence pytest uv run pytest"
 
@@ -41,6 +44,8 @@ bimproc run --name silence-winvm-agents -- "$sac_repository/scripts/winvm-sessio
         echo "=== setup"
         "$SAC_WINVM" run "powershell -NoProfile -ExecutionPolicy Bypass -File C:\\sac\\agent-setup.ps1 $version" 2>&1 </dev/null
         # A new SSH session: the PATH the installers wrote for the user applies from here on.
+        echo "=== install-cmd"
+        "$SAC_WINVM" run "cmd /d /c \"set SILENCE_REGISTRY=file:///C:/sac/registry&& set SILENCE_INSTALL_DIR=C:\\sac\\via-cmd&& C:\\sac\\install-lf.cmd\"; cmd /d /c C:\\sac\\via-cmd\\silence.cmd probe-cmd-install cmd /c echo hi; [Environment]::GetEnvironmentVariable(\"Path\", \"User\") -split \";\" | Select-String -SimpleMatch via-cmd" 2>&1 </dev/null
         echo "=== cmd"
         "$SAC_WINVM" run "cmd /d /c \"cd /d C:\\sac && silence.cmd --version && silence.cmd from-cmd cmd /c echo hi\"" 2>&1 </dev/null
         echo "=== git-bash"
@@ -68,6 +73,9 @@ check_part setup "^step install-ps1: ok"
 check_part setup "^step git: ok"
 check_part setup "^step claude: ok"
 check_part setup "^step plugin: ok"
+check_part install-cmd "^installed silence $version in C:.sac.via-cmd"
+check_part install-cmd "^ok   probe-cmd-install"
+check_part install-cmd "^C:.sac.via-cmd$"
 check_part cmd "^silence $version"
 check_part cmd "^ok   from-cmd"
 check_part git-bash "^silence $version"

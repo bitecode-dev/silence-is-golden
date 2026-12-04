@@ -62,7 +62,7 @@ The quickest way: give your coding agent this prompt.
 Install silence-is-golden (https://github.com/bitecode-dev/silence-is-golden) and make it the
 way you run noisy commands here. Read its README, then:
 1. Install the `silence` runner with the README's curl line (macOS, Linux, WSL) or its
-   PowerShell line (Windows), unless uv or npm is the way this machine installs tools. Check
+   PowerShell or cmd.exe line (Windows), unless uv or npm is the way this machine installs tools. Check
    that `silence --version` works in a new shell.
 2. Install the agent plugin with the README's lines for the agent you are: Claude Code, Codex
    or Gemini CLI, and tell me to restart the session. Any other agent: add the snippet from
@@ -81,6 +81,12 @@ On Windows, in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/install.ps1 | iex
+```
+
+or in cmd.exe, which needs no PowerShell (for machines whose policy blocks its scripts):
+
+```bat
+curl.exe -fsSL https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/install.cmd -o "%TEMP%\install-silence.cmd" && "%TEMP%\install-silence.cmd"
 ```
 
 Then the plugin for your agent, and restart its session:
