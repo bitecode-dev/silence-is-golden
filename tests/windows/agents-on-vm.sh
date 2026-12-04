@@ -34,7 +34,7 @@ write_tool_call wrapped-tool-call.json "silence pytest uv run pytest"
 # shellcheck disable=SC2016  # expanded by the inner sh, inside the VM session
 bimproc run --name silence-winvm-agents -- "$sac_repository/scripts/winvm-session" silence-agents clean -- sh -c '
     windows_tests_directory=$1 package_directory=$2 repository_root=$3 version=$4 agents_output=$5
-    for file in "$repository_root/install.ps1" "$windows_tests_directory/agent-setup.ps1" "$package_directory"/*; do
+    for file in "$repository_root/install.ps1" "$windows_tests_directory/agent-setup.ps1" "$windows_tests_directory/hook-check.sh" "$package_directory"/*; do
         "$SAC_WINVM" push "$file" >/dev/null </dev/null
     done
     {
@@ -47,7 +47,7 @@ bimproc run --name silence-winvm-agents -- "$sac_repository/scripts/winvm-sessio
         "$SAC_WINVM" run "C:\\git\\bin\\bash.exe -lc \"cd /c/sac && silence --version && silence from-bash echo hi\"" 2>&1 </dev/null
         for tool_call in bare wrapped; do
             echo "=== hook-$tool_call"
-            "$SAC_WINVM" run "C:\\git\\bin\\bash.exe -lc \"sh \$(ls ~/.claude/plugins/cache/silence-is-golden/silence-is-golden/*/hooks/require-silence.sh | head -n 1) < /c/sac/$tool_call-tool-call.json; echo exit \$?\"" 2>&1 </dev/null
+            "$SAC_WINVM" run "C:\\git\\bin\\bash.exe -l /c/sac/hook-check.sh $tool_call" 2>&1 </dev/null
         done
     } >"$agents_output"
 ' sh "$windows_tests_directory" "$package_directory" "$repository_root" "$version" "$agents_output"
