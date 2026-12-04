@@ -65,6 +65,11 @@ def test_cmd_invocation_quotes_only_what_cmd_would_split_or_interpret():
 
     assert invocation == {
         "program": "cmd.exe",
-        "programArguments": ["/d", "/s", "/c", '""C:\\pkg/bin/silence.cmd" test --tail=1 npm run "a b" "x&y" "say ""hi""" "" a=b,c;d"'],
+        "programArguments": [
+            "/d",
+            "/s",
+            "/c",
+            '""C:\\pkg/bin/silence.cmd" test --tail=1 npm run "a b" "x&y" "say ""hi""" "" a=b,c;d"',
+        ],
         "isVerbatim": True,
     }
