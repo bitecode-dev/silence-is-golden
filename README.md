@@ -100,16 +100,6 @@ codex plugin add silence-is-golden@silence-is-golden
 gemini extensions install https://github.com/bitecode-dev/silence-is-golden
 ```
 
-The installers put the released runner in `~/.local/bin` (`%USERPROFILE%\.local\bin` on
-Windows, added to your user PATH, with both `silence.cmd` and the `silence` script that Git
-Bash runs); `SILENCE_INSTALL_DIR` changes the folder, `SILENCE_VERSION` the version
-([install.sh](https://github.com/bitecode-dev/silence-is-golden/blob/main/install.sh),
-[install.ps1](https://github.com/bitecode-dev/silence-is-golden/blob/main/install.ps1)).
-The plugins' hook is a POSIX sh script: on Windows it runs under Git Bash's `sh`, which Claude
-Code already requires; Codex and Gemini CLI need Git for Windows on PATH. Other agents: paste
-the snippet from [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md)
-into your `AGENTS.md`.
-
 If uv or npm is how you install tools, they work too, and update with the rest:
 
 ```sh
