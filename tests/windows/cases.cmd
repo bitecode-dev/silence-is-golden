@@ -96,4 +96,10 @@ echo --- exit %errorlevel%
 echo === help
 call silence.cmd --help
 echo --- exit %errorlevel%
+rem Three runs, each in a fresh cmd.exe started in the same second (as the npm entry point
+rem and agents start them): %RANDOM% repeats there, their markers must not.
+echo === fresh-processes
+for /l %%I in (1,1,3) do cmd /d /c silence.cmd fresh%%I cmd /c echo x
+echo --- exit %errorlevel%
+
 echo === end

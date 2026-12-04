@@ -9,7 +9,7 @@ rem Every internal variable starts with _silence_: the command inherits this env
 setlocal EnableExtensions DisableDelayedExpansion
 if "%~1"=="--silence-internal-watch" goto :run_watcher
 
-set "_silence_version=0.1.2"
+set "_silence_version=0.1.3"
 set "_silence_script=%~f0"
 rem The raw command line, unquoted on purpose: quoted parts keep their & | < > literal.
 set _silence_args=%*
@@ -191,12 +191,12 @@ type nul >"!_silence_log!" 2>nul || (
 )
 
 rem --- run ---------------------------------------------------------------------------------
-set "_silence_run_id=%TEMP%\silence-!RANDOM!!RANDOM!"
-set "_silence_started_marker=!_silence_run_id!.started"
-set "_silence_done_marker=!_silence_run_id!.done"
-set "_silence_watcher_done_marker=!_silence_run_id!.watcher-done"
-set "_silence_waiting_marker=!_silence_run_id!.waiting"
-set "_silence_lock=!_silence_run_id!.lock"
+call :reserve_run_directory || exit /b 125
+set "_silence_started_marker=!_silence_run_directory!\started"
+set "_silence_done_marker=!_silence_run_directory!\done"
+set "_silence_watcher_done_marker=!_silence_run_directory!\watcher-done"
+set "_silence_waiting_marker=!_silence_run_directory!\waiting"
+set "_silence_lock=!_silence_run_directory!\lock"
 call :now_in_seconds _silence_start_seconds
 set "_silence_has_watcher="
 if defined _silence_is_verbose set "_silence_has_watcher=1"
@@ -205,24 +205,28 @@ rem The watcher starts before the lock is taken, so it does not inherit the lock
 if defined _silence_has_watcher start "" /b cmd /d /c ""!_silence_script!" --silence-internal-watch"
 call :run_command_holding_lock 9>"!_silence_lock!"
 set "_silence_status=!errorlevel!"
-type nul >"!_silence_done_marker!"
 call :now_in_seconds _silence_end_seconds
 set /a _silence_elapsed=_silence_end_seconds-_silence_start_seconds
 if !_silence_elapsed! lss 0 set /a _silence_elapsed+=86400
 rem Wait for the watcher's last lines, so none comes after the result line; a run shorter
-rem than one progress interval has none to wait for. The watcher removes the markers.
+rem than one progress interval has none to wait for. The waiting marker is written before
+rem the done marker, so the watcher knows who removes the run directory: the main script
+rem when it waits, the watcher otherwise.
 if defined _silence_has_watcher (
     set "_silence_is_waiting="
     if defined _silence_is_verbose set "_silence_is_waiting=1"
     if !_silence_elapsed! geq !_silence_value_every! set "_silence_is_waiting=1"
+    if defined _silence_is_waiting type nul >"!_silence_waiting_marker!"
+    type nul >"!_silence_done_marker!"
     if defined _silence_is_waiting (
-        type nul >"!_silence_waiting_marker!"
         set /a _silence_wait_rounds=0
         call :wait_for_watcher
         del "!_silence_waiting_marker!" "!_silence_watcher_done_marker!" 2>nul
+        rd "!_silence_run_directory!" 2>nul
     )
 ) else (
-    del "!_silence_started_marker!" "!_silence_done_marker!" "!_silence_lock!" 2>nul
+    del "!_silence_started_marker!" "!_silence_lock!" 2>nul
+    rd "!_silence_run_directory!" 2>nul
 )
 
 if "!_silence_status!"=="0" (
@@ -234,6 +238,19 @@ if "!_silence_status!"=="0" (
 exit /b !_silence_status!
 
 rem --- subroutines -------------------------------------------------------------------------
+
+rem reserve_run_directory: create %TEMP%\silence-<random> for this run's markers. mkdir fails
+rem when the folder exists, so two runs never share one: %RANDOM% is seeded from the clock in
+rem seconds, and two cmd.exe started in the same second draw the same numbers.
+:reserve_run_directory
+set /a _silence_reserve_attempts=0
+:reserve_run_directory_attempt
+set "_silence_run_directory=%TEMP%\silence-!RANDOM!!RANDOM!"
+mkdir "!_silence_run_directory!" 2>nul && exit /b 0
+set /a _silence_reserve_attempts+=1
+if !_silence_reserve_attempts! lss 50 goto :reserve_run_directory_attempt
+echo silence: cannot create a folder in %TEMP% for the run's markers 1>&2
+exit /b 125
 
 :run_command_holding_lock
 type nul >"!_silence_started_marker!"
@@ -502,7 +519,11 @@ goto :watch_loop
 :watch_finish
 if defined _silence_is_verbose call :print_log_from_line !_silence_lines_printed!
 del "!_silence_started_marker!" "!_silence_done_marker!" "!_silence_lock!" 2>nul
-if exist "!_silence_waiting_marker!" type nul >"!_silence_watcher_done_marker!"
+if exist "!_silence_waiting_marker!" (
+    type nul >"!_silence_watcher_done_marker!"
+) else (
+    rd "!_silence_run_directory!" 2>nul
+)
 exit /b 0
 
 rem stream_new_log_lines: print the log's complete lines not printed yet (the last line may

@@ -2,7 +2,7 @@
 
 <h1 align="center">Silence is golden</h1>
 
-<p align="center"><strong>Save money when using agents by telling your tools to shut up.</strong></p>
+<p align="center"><strong>Save money when using agents by turning noisy commands into one line output + a log.</strong></p>
 
 ---
 

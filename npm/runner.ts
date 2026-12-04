@@ -26,10 +26,12 @@ export function chooseRunnerKind(platform: NodeJS.Platform, environment: NodeJS.
 /**
  * Quote one argument for a cmd.exe command line: left bare when it holds nothing cmd.exe
  * or the program's argument parser would split or interpret, otherwise wrapped in double
- * quotes with its own double quotes doubled.
+ * quotes with its own double quotes doubled. `=`, `,` and `;` stay bare: typed at a prompt
+ * they reach silence.cmd bare too (`--tail=1` is `--tail 1` to it, `echo a=b,c;d` prints
+ * them), so the npm entry point behaves as calling silence.cmd directly.
  */
 export function quoteArgumentForCmd(argument: string): string {
-  if (argument !== "" && !/[\s"&|<>^(),;=%!]/.test(argument)) {
+  if (argument !== "" && !/[\s"&|<>^()%!]/.test(argument)) {
     return argument;
   }
   return `"${argument.replaceAll('"', '""')}"`;

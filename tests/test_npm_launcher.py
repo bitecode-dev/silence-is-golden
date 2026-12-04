@@ -60,11 +60,11 @@ def test_runner_kind_follows_platform_and_overrides(platform, environment, expec
 
 def test_cmd_invocation_quotes_only_what_cmd_would_split_or_interpret():
     invocation = call_runner_module(
-        'runner.buildRunnerInvocation("cmd", "C:\\\\pkg", ["test", "npm", "run", "a b", "x&y", "say \\"hi\\"", ""])'
+        'runner.buildRunnerInvocation("cmd", "C:\\\\pkg", ["test", "--tail=1", "npm", "run", "a b", "x&y", "say \\"hi\\"", "", "a=b,c;d"])'
     )
 
     assert invocation == {
         "program": "cmd.exe",
-        "programArguments": ["/d", "/s", "/c", '""C:\\pkg/bin/silence.cmd" test npm run "a b" "x&y" "say ""hi""" """'],
+        "programArguments": ["/d", "/s", "/c", '""C:\\pkg/bin/silence.cmd" test --tail=1 npm run "a b" "x&y" "say ""hi""" "" a=b,c;d"'],
         "isVerbatim": True,
     }
