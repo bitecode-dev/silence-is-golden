@@ -1,8 +1,11 @@
 import json
 import os
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
+
+from conftest import run_with_lf_stdin, with_forward_slashes
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 INSTALL_SCRIPT_PATH = REPOSITORY_ROOT / "install.sh"
@@ -22,17 +25,15 @@ def build_local_npm_registry(registry_directory: Path, versions: list[str]) -> N
 
 def run_install_script(registry_directory: Path, install_directory: Path, **extra_environment: str):
     """Run install.sh as `curl ... | sh` does (the script on stdin), against a local registry."""
-    return subprocess.run(
+    return run_with_lf_stdin(
         ["sh"],
-        input=INSTALL_SCRIPT_PATH.read_text(),
+        stdin_text=INSTALL_SCRIPT_PATH.read_text(),
         env={
             **os.environ,
             "SILENCE_REGISTRY": registry_directory.as_uri(),
             "SILENCE_INSTALL_DIR": str(install_directory),
             **extra_environment,
         },
-        capture_output=True,
-        text=True,
         timeout=60,
         check=False,
     )
@@ -46,10 +47,12 @@ def test_installs_the_latest_release_and_it_runs(tmp_path: Path):
 
     assert result.returncode == 0, result.stderr
     installed_runner = install_directory / "silence"
-    assert f"in {installed_runner}" in result.stdout
+    assert with_forward_slashes(f"in {installed_runner}") in with_forward_slashes(result.stdout)
     assert installed_runner.read_bytes() == (REPOSITORY_ROOT / "bin" / "silence").read_bytes()
     assert os.access(installed_runner, os.X_OK)
-    run = subprocess.run([installed_runner, "probe", "true"], cwd=tmp_path, capture_output=True, text=True, check=False)
+    # Windows runs no script by its shebang: Git Bash's sh runs it there, as its shims do.
+    runner_command = ["sh", str(installed_runner)] if sys.platform == "win32" else [str(installed_runner)]
+    run = subprocess.run([*runner_command, "probe", "true"], cwd=tmp_path, capture_output=True, text=True, check=False)
     assert run.stdout.startswith("ok   probe")
 
 

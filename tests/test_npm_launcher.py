@@ -1,13 +1,17 @@
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from conftest import REPOSITORY_ROOT
+from conftest import REPOSITORY_ROOT, run_with_lf_stdin
 
 LAUNCHER_PATH = REPOSITORY_ROOT / "npm" / "dist" / "silence.js"
 RUNNER_MODULE_PATH = REPOSITORY_ROOT / "npm" / "dist" / "runner.js"
+
+# What node's path.join puts between the package folder and bin\silence.cmd on this system.
+NODE_PATH_SEPARATOR = "\\" if sys.platform == "win32" else "/"
 
 pytestmark = pytest.mark.skipif(
     shutil.which("node") is None or not LAUNCHER_PATH.exists(), reason="needs node and `bun run build`"
@@ -25,13 +29,11 @@ def call_runner_module(expression: str) -> object:
 
 
 def test_launcher_passes_arguments_environment_stdin_and_exit_status(project_directory: Path, clean_environment):
-    completed = subprocess.run(
+    completed = run_with_lf_stdin(
         ["node", str(LAUNCHER_PATH), "via-npm", "sh", "-c", 'read line; echo "$line $MY_VARIABLE"; exit 4'],
+        stdin_text="from-stdin\n",
         cwd=project_directory,
         env={**clean_environment, "MY_VARIABLE": "kept"},
-        input="from-stdin\n",
-        capture_output=True,
-        text=True,
         timeout=60,
     )
 
@@ -71,7 +73,7 @@ def test_cmd_invocation_quotes_only_what_cmd_would_split_or_interpret():
             "/d",
             "/s",
             "/c",
-            '""C:\\pkg/bin/silence.cmd" test --tail=1 npm run "a b" "x&y" "say ""hi""" "" a=b,c;d"',
+            f'""C:\\pkg{NODE_PATH_SEPARATOR}bin{NODE_PATH_SEPARATOR}silence.cmd" test --tail=1 npm run "a b" "x&y" "say ""hi""" "" a=b,c;d"',
         ],
         "isVerbatim": True,
     }

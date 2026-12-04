@@ -2,10 +2,13 @@ import os
 import re
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
-from conftest import SH_RUNNER_PATH
+import pytest
+
+from conftest import SH_RUNNER_PATH, read_shell_working_directory, with_forward_slashes
 
 
 def test_success_prints_one_line_and_logs_the_output(run_silence, project_directory: Path):
@@ -32,7 +35,9 @@ def test_failure_prints_the_log_path_and_its_tail_and_keeps_the_exit_status(run_
     assert result.exit_status == 7
     first_line, *tail_lines = result.stdout.splitlines()
     assert first_line.startswith("FAIL count (exit 7, ")
-    assert first_line.endswith(f"full output: {project_directory}/var/tmp/count.log")
+    assert with_forward_slashes(first_line).endswith(
+        with_forward_slashes(f"full output: {project_directory}/var/tmp/count.log")
+    )
     assert tail_lines == ["8", "9", "10"]
 
 
@@ -51,7 +56,7 @@ def test_command_gets_the_environment_stdin_arguments_and_working_directory(run_
 
     assert result.exit_status == 0
     logged = (project_directory / "var/tmp/proxy.log").read_text()
-    assert logged == f"from stdin|kept|an argument with spaces|{project_directory}\n"
+    assert logged == f"from stdin|kept|an argument with spaces|{read_shell_working_directory(project_directory)}\n"
 
 
 def test_missing_program_fails_with_127(run_silence):
@@ -147,8 +152,10 @@ def test_settings_precedence_is_option_then_environment_then_project_then_user(
     result = run_silence("--max-age", "9", "--show-config", extra_environment={"SILENCE_KEEP": "8"})
 
     settings_lines = {line.split()[0]: line for line in result.stdout.splitlines() if re.match(r"\w+ += ", line)}
-    assert settings_lines["tail"].endswith(f"= 1   ({user_settings_file})")
-    assert settings_lines["every"].endswith(f"= 5   ({project_directory}/.silence.toml)")
+    assert with_forward_slashes(settings_lines["tail"]).endswith(with_forward_slashes(f"= 1   ({user_settings_file})"))
+    assert with_forward_slashes(settings_lines["every"]).endswith(
+        with_forward_slashes(f"= 5   ({project_directory}/.silence.toml)")
+    )
     assert settings_lines["keep"].endswith("= 8   (env SILENCE_KEEP)")
     assert settings_lines["max_age"].endswith("= 9   (option --max-age)")
 
@@ -185,6 +192,9 @@ def test_double_dash_ends_the_options(run_silence, project_directory: Path):
     assert (project_directory / "var/tmp/--weird-label.log").read_text() == "x\n"
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows has no catchable SIGTERM: Python's send_signal terminates the process"
+)
 def test_sigterm_stops_the_whole_command_tree(project_directory: Path, clean_environment: dict[str, str]):
     marker = f"sleep 77.{os.getpid()}"
     runner = subprocess.Popen(

@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,6 +26,14 @@ def list_posix_shell_commands() -> list[list[str]]:
         for shell_command in (["dash"], ["bash", "--posix"], ["busybox", "sh"], ["zsh", "--emulate", "sh"])
         if shutil.which(shell_command[0])
     ]
+    if sys.platform == "win32":
+        # The runner's Windows sh is Git Bash's; a `bash` in the Windows directory is WSL's.
+        windows_directory = Path(os.environ.get("SystemRoot", "C:/Windows")).resolve()
+        shell_commands = [
+            shell_command
+            for shell_command in shell_commands
+            if windows_directory not in Path(shutil.which(shell_command[0]) or "").resolve().parents
+        ]
     listed_shell_paths = {Path(shutil.which(shell_command[0]) or "").resolve() for shell_command in shell_commands}
     system_shell_path = shutil.which("sh")
     if system_shell_path and Path(system_shell_path).resolve() not in listed_shell_paths:
@@ -33,6 +42,54 @@ def list_posix_shell_commands() -> list[list[str]]:
 
 
 POSIX_SHELL_COMMANDS = list_posix_shell_commands()
+
+
+def run_with_lf_stdin(command: list[str], *, stdin_text: str = "", **run_options) -> subprocess.CompletedProcess[str]:
+    """Run a command with `stdin_text` as LF bytes, and return its output as LF text.
+
+    Python's text mode would send CRLF on Windows, and a POSIX `read` keeps the CR.
+
+    Args:
+        command: The program and its arguments.
+        stdin_text: What the command reads on stdin.
+        **run_options: More `subprocess.run` options (cwd, env, timeout, check).
+
+    Returns:
+        The finished process, its stdout and stderr decoded as UTF-8 with LF line ends.
+    """
+    completed = subprocess.run(command, input=stdin_text.encode(), capture_output=True, **run_options)
+    return subprocess.CompletedProcess(
+        completed.args,
+        completed.returncode,
+        completed.stdout.decode(errors="replace").replace("\r\n", "\n"),
+        completed.stderr.decode(errors="replace").replace("\r\n", "\n"),
+    )
+
+
+def with_forward_slashes(text: str) -> str:
+    """Return `text` with every backslash a slash, to compare paths the runner prints.
+
+    On Windows the runner joins `/var/tmp/...` to a `C:\\...` base, or prints `C:/...`.
+
+    Args:
+        text: Text holding paths.
+
+    Returns:
+        The same text with `/` as its only path separator.
+    """
+    return text.replace("\\", "/")
+
+
+def read_shell_working_directory(directory: Path) -> str:
+    """Return what `pwd` prints in `directory` for the `sh` on PATH (Git Bash: `/c/...`).
+
+    Args:
+        directory: The directory to start `sh` in.
+
+    Returns:
+        The path as that shell spells it.
+    """
+    return subprocess.run(["sh", "-c", "pwd"], cwd=directory, capture_output=True, text=True, check=True).stdout.strip()
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,13 +134,11 @@ def run_silence(request: pytest.FixtureRequest, project_directory: Path, clean_e
     shell_command: list[str] = request.param
 
     def run(*arguments: str, extra_environment: dict[str, str] | None = None, stdin_text: str = "") -> RunnerResult:
-        completed = subprocess.run(
+        completed = run_with_lf_stdin(
             [*shell_command, str(SH_RUNNER_PATH), *arguments],
+            stdin_text=stdin_text,
             cwd=project_directory,
             env={**clean_environment, **(extra_environment or {})},
-            input=stdin_text,
-            capture_output=True,
-            text=True,
             timeout=60,
         )
         return RunnerResult(completed.returncode, completed.stdout, completed.stderr)
