@@ -9,7 +9,7 @@
 #            plugin in the agent
 #
 # The container is a plain Linux the agent reaches with `podman exec`, the only tool it is
-# allowed. The agent is this machine's Claude Code, logged in as usual, started in an empty
+# allowed, either bare or wrapped as `silence <label> podman exec ...` (silence on the host). The agent is this machine's Claude Code, logged in as usual, started in an empty
 # directory without any settings (no user hooks, plugins, memory or CLAUDE.md), without MCP
 # servers and without the calling session's CLAUDE* variables: it knows the prompt, nothing else.
 set -eu
@@ -64,6 +64,6 @@ done
 cd "$agent_directory"
 # shellcheck disable=SC2086  # plugin_option is one word or none
 timeout 2400 claude -p --model "$model" --setting-sources "" --strict-mcp-config \
-    --allowedTools "Bash(podman exec $container_name:*)" \
+    --allowedTools "Bash(podman exec $container_name:*)" "Bash(silence * podman exec $container_name *)" \
     --output-format stream-json --verbose $plugin_option "$prompt" \
     >"$results_dir/$condition.jsonl"

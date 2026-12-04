@@ -2,18 +2,20 @@
 # /// script
 # requires-python = ">=3.10"
 # ///
-"""Summarize a ripgrep benchmark (one session without silence, one with) and draw its charts.
+"""Summarize a ripgrep benchmark (pairs of sessions, one without silence and one with) and chart it.
 
-Usage: report.py <results_dir> <assets_dir>
+Usage: report.py <benchmark_dir> <assets_dir>
 
-Reads `<condition>.jsonl` (the session's stream-json transcript) and
-`<condition>.environment.json` (what run.sh recorded) for the conditions `plain` and `silence`,
-writes `<results_dir>/summary.json`, and draws the token and time charts, in a light and a dark
+Each `run-*` directory of `<benchmark_dir>` holds one pair: `<condition>.jsonl` (the session's
+stream-json transcript) and `<condition>.environment.json` (what run.sh recorded) for the
+conditions `plain` and `silence`. Writes `<benchmark_dir>/summary.json` (every session and the
+means) and draws the token and time charts (bars: means, dots: sessions), in a light and a dark
 version, into `<assets_dir>`.
 """
 
 import json
 import re
+import statistics
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -177,7 +179,7 @@ def ensure_no_credential_in_results(results_dir: Path) -> None:
     Raises:
         SystemExit: A result file contains a credential (its name is given, never the value).
     """
-    for result_file in results_dir.iterdir():
+    for result_file in (path for path in results_dir.rglob("*") if path.is_file()):
         if ANTHROPIC_CREDENTIAL_PATTERN.search(result_file.read_text(errors="replace")):
             raise SystemExit(f"report.py: {result_file} contains a credential: do not publish it")
 
@@ -236,16 +238,18 @@ def render_rounded_bar(x: float, y: float, width: float, height: float, color: s
 def render_condition_comparison_chart(
     title: str,
     subtitle: str,
-    value_by_condition: dict[str, float],
+    session_values_by_condition: dict[str, list[float]],
     value_label_by_condition: dict[str, str],
     theme: ChartTheme,
 ) -> str:
     """Render a horizontal bar chart comparing the two conditions on one measure, as SVG.
 
+    Each bar is the mean of the condition's sessions; a dot marks each session.
+
     Args:
         title: Chart title, naming the measure.
         subtitle: Second line: the change and what was run.
-        value_by_condition: The measure for `plain` and `silence`.
+        session_values_by_condition: The measure of every session, for `plain` and `silence`.
         value_label_by_condition: The label printed after each bar.
         theme: Light or dark colors.
 
@@ -255,7 +259,7 @@ def render_condition_comparison_chart(
     chart_width, label_column_width, value_label_width = 680, 150, 210
     bar_height, bar_gap, plot_top = 30, 14, 70
     plot_width = chart_width - label_column_width - value_label_width - 24
-    largest_value = max(value_by_condition.values())
+    largest_value = max(max(session_values) for session_values in session_values_by_condition.values())
     chart_height = plot_top + len(CONDITIONS) * (bar_height + bar_gap) + 10
     font = "font-family=\"-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif\""
     svg_elements = [
@@ -269,12 +273,21 @@ def render_condition_comparison_chart(
     for condition_index, condition in enumerate(CONDITIONS):
         bar_top = plot_top + condition_index * (bar_height + bar_gap)
         text_y = bar_top + bar_height / 2 + 5
-        bar_width = max(2.0, plot_width * value_by_condition[condition] / largest_value)
+        session_values = session_values_by_condition[condition]
+        bar_width = max(2.0, plot_width * statistics.mean(session_values) / largest_value)
+        session_dots = [
+            f'<circle cx="{baseline_x + plot_width * session_value / largest_value:.1f}" '
+            f'cy="{bar_top + bar_height / 2:.1f}" r="4.5" fill="{theme.text_primary}" '
+            f'stroke="{theme.surface}" stroke-width="2"/>'
+            for session_value in session_values
+        ]
+        label_x = baseline_x + plot_width * max(session_values) / largest_value + 12
         svg_elements += [
             f'<text x="{baseline_x - 10}" y="{text_y:.1f}" text-anchor="end" {font} font-size="14" '
             f'fill="{theme.text_primary}">{CONDITION_LABEL_BY_CONDITION[condition]}</text>',
             render_rounded_bar(baseline_x, bar_top, bar_width, bar_height, theme.bar_color_by_condition[condition]),
-            f'<text x="{baseline_x + bar_width + 8:.1f}" y="{text_y:.1f}" {font} font-size="14" '
+            *session_dots,
+            f'<text x="{label_x:.1f}" y="{text_y:.1f}" {font} font-size="14" '
             f'fill="{theme.text_primary}">{value_label_by_condition[condition]}</text>',
         ]
     plot_bottom = plot_top + len(CONDITIONS) * (bar_height + bar_gap) - bar_gap
@@ -299,36 +312,64 @@ def describe_change(plain_value: float, silence_value: float) -> str:
     return f"{(silence_value - plain_value) / plain_value:+.0%}".replace("-", "−")
 
 
-def write_benchmark_charts(sessions_by_condition: dict[str, BenchmarkSession], assets_dir: Path) -> None:
+def write_benchmark_charts(sessions_by_condition: dict[str, list[BenchmarkSession]], assets_dir: Path) -> None:
     """Draw the token and time charts, each in a light and a dark version.
 
     Args:
-        sessions_by_condition: The summarized `plain` and `silence` sessions.
+        sessions_by_condition: The summarized sessions of `plain` and of `silence`.
         assets_dir: Directory the SVG files go to (benchmark-{tokens,time}-{light,dark}.svg).
     """
-    plain_session, silence_session = sessions_by_condition["plain"], sessions_by_condition["silence"]
-    environment = plain_session.environment
-    what_ran = f"ripgrep {environment['ripgrep_version']} build + tests, {plain_session.model}"
-    token_subtitle = f"{describe_change(plain_session.total_tokens, silence_session.total_tokens)} · {what_ran}"
-    time_subtitle = f"{describe_change(plain_session.duration_seconds, silence_session.duration_seconds)} · {what_ran}"
+    tokens_by_condition = {
+        condition: [float(session.total_tokens) for session in sessions]
+        for condition, sessions in sessions_by_condition.items()
+    }
+    cost_by_condition = {
+        condition: [session.cost_usd for session in sessions] for condition, sessions in sessions_by_condition.items()
+    }
+    seconds_by_condition = {
+        condition: [session.duration_seconds for session in sessions]
+        for condition, sessions in sessions_by_condition.items()
+    }
+    turns_by_condition = {
+        condition: [float(session.turn_count) for session in sessions]
+        for condition, sessions in sessions_by_condition.items()
+    }
+    first_session = sessions_by_condition["plain"][0]
+    session_count = len(sessions_by_condition["plain"])
+    what_ran = (
+        f"mean of {session_count} fresh sessions each (dots) · ripgrep {first_session.environment['ripgrep_version']} "
+        f"build + tests · {first_session.model}"
+    )
+
+    def describe_mean_change(values_by_condition: dict[str, list[float]]) -> str:
+        return describe_change(
+            statistics.mean(values_by_condition["plain"]), statistics.mean(values_by_condition["silence"])
+        )
+
+    token_change = describe_mean_change(tokens_by_condition)
+    cost_change = describe_mean_change(cost_by_condition)
+    token_subtitle = f"{token_change} tokens, {cost_change} cost · {what_ran}"
+    time_subtitle = f"{describe_mean_change(seconds_by_condition)} · {what_ran}"
     for theme_name, theme in (("light", LIGHT_THEME), ("dark", DARK_THEME)):
         token_chart = render_condition_comparison_chart(
             "Tokens the agent consumed",
             token_subtitle,
-            {condition: session.total_tokens for condition, session in sessions_by_condition.items()},
+            tokens_by_condition,
             {
-                condition: f"{format_token_count(session.total_tokens)} tokens · ${session.cost_usd:.2f}"
-                for condition, session in sessions_by_condition.items()
+                condition: f"{format_token_count(round(statistics.mean(tokens_by_condition[condition])))} · "
+                f"${statistics.mean(cost_by_condition[condition]):.3f}"
+                for condition in CONDITIONS
             },
             theme,
         )
         time_chart = render_condition_comparison_chart(
             "Time the agent took",
             time_subtitle,
-            {condition: session.duration_seconds for condition, session in sessions_by_condition.items()},
+            seconds_by_condition,
             {
-                condition: f"{format_duration(session.duration_seconds)} · {session.turn_count} turns"
-                for condition, session in sessions_by_condition.items()
+                condition: f"{format_duration(statistics.mean(seconds_by_condition[condition]))} · "
+                f"{statistics.mean(turns_by_condition[condition]):.1f} turns"
+                for condition in CONDITIONS
             },
             theme,
         )
@@ -336,20 +377,62 @@ def write_benchmark_charts(sessions_by_condition: dict[str, BenchmarkSession], a
         (assets_dir / f"benchmark-time-{theme_name}.svg").write_text(time_chart)
 
 
+def summarize_condition_means(sessions: list[BenchmarkSession]) -> dict[str, float]:
+    """Average the measures of one condition's sessions.
+
+    Args:
+        sessions: The condition's summarized sessions.
+
+    Returns:
+        The mean of each measure, by measure name.
+    """
+    measure_names = (
+        "input_tokens",
+        "cache_creation_input_tokens",
+        "cache_read_input_tokens",
+        "output_tokens",
+        "total_tokens",
+        "cost_usd",
+        "duration_seconds",
+        "turn_count",
+        "tool_call_count",
+        "tool_output_characters",
+    )
+    return {
+        measure_name: round(statistics.mean(getattr(session, measure_name) for session in sessions), 4)
+        for measure_name in measure_names
+    }
+
+
 def main() -> None:
-    """Summarize the benchmark in the given results directory and draw its charts."""
-    results_dir, assets_dir = Path(sys.argv[1]), Path(sys.argv[2])
-    ensure_no_credential_in_results(results_dir)
-    sessions_by_condition = {condition: summarize_benchmark_session(results_dir, condition) for condition in CONDITIONS}
-    summary = {condition: asdict(session) for condition, session in sessions_by_condition.items()}
-    (results_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    """Summarize the benchmark's pairs of runs and draw its charts."""
+    benchmark_dir, assets_dir = Path(sys.argv[1]), Path(sys.argv[2])
+    ensure_no_credential_in_results(benchmark_dir)
+    run_dirs = sorted(benchmark_dir.glob("run-*"), key=lambda run_dir: int(run_dir.name.removeprefix("run-")))
+    sessions_by_condition = {
+        condition: [summarize_benchmark_session(run_dir, condition) for run_dir in run_dirs] for condition in CONDITIONS
+    }
+    summary = {
+        "means": {
+            condition: summarize_condition_means(sessions) for condition, sessions in sessions_by_condition.items()
+        },
+        "sessions": {
+            condition: [
+                {"run": run_dir.name, **asdict(session)} for run_dir, session in zip(run_dirs, sessions, strict=True)
+            ]
+            for condition, sessions in sessions_by_condition.items()
+        },
+    }
+    (benchmark_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     write_benchmark_charts(sessions_by_condition, assets_dir)
-    for session in sessions_by_condition.values():
-        print(
-            f"{session.condition:8} {session.total_tokens:>10} tokens  ${session.cost_usd:<8} "
-            f"{format_duration(session.duration_seconds)}  {session.turn_count} turns  "
-            f"{session.tool_call_count} tool calls  {session.tool_output_characters} tool output chars"
-        )
+    for condition, sessions in sessions_by_condition.items():
+        for run_dir, session in zip(run_dirs, sessions, strict=True):
+            print(
+                f"{condition:8} {run_dir.name}  {session.total_tokens:>7} tokens  ${session.cost_usd:<7} "
+                f"{format_duration(session.duration_seconds)}  {session.turn_count} turns  "
+                f"{session.tool_output_characters} tool output chars"
+            )
+        print(f"{condition:8} mean   {summary['means'][condition]}")
 
 
 if __name__ == "__main__":
