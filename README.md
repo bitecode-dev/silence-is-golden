@@ -6,36 +6,7 @@
 
 ---
 
-A coding agent pays for every line a command prints: the line goes into its context and
-is paid for again on every later turn. A test suite that passes prints hundreds of dots, a
-build thousands of lines, an install a progress bar per package, and none of it is worth a
-token.
-
-`silence` runs one command with its output in a log file and prints one line instead:
-
-```text
-$ silence pytest uv run pytest -q
-ok   pytest (41s)
-```
-
-When it fails, you get the log's path and its last lines, which are usually all you need:
-
-```text
-$ silence pytest uv run pytest -q
-...  pytest 30s: ........................................F............... [ 45%]
-FAIL pytest (exit 1, 66s), full output: /home/me/app/var/tmp/pytest.log
-FAILED tests/test_billing.py::test_refund_rounds_down - assert 9.99 == 10.0
-1 failed, 412 passed in 65.80s
-```
-
-While a long step runs, one progress line every 30 seconds shows it is alive and how far it
-is (the log's latest percentage or `N/M` count), so a stuck run doesn't look like a quiet one.
-
-Everything else is passed through untouched: the command's environment, stdin, arguments,
-working directory and exit status are yours, and Ctrl-C or a SIGTERM stops the command and
-everything it started.
-
-## Measured
+## Saving tokens and money
 
 Fresh agents (Claude Code, claude-opus-5-5, no memory or settings) built ripgrep 16.0.0 and
 ran its test suite in a fresh Linux container, five sessions without silence and five with
@@ -108,6 +79,37 @@ If uv or npm is how you install tools, they work too, and update with the rest:
 uv tool install silence-is-golden         # or: pipx install silence-is-golden
 npm install -g silence-is-golden-cli      # or: bun add -g silence-is-golden-cli
 ```
+
+## How it works
+
+A coding agent pays for every line a command prints: the line goes into its context and
+is paid for again on every later turn. A test suite that passes prints hundreds of dots, a
+build thousands of lines, an install a progress bar per package, and none of it is worth a
+token.
+
+`silence` runs one command with its output in a log file and prints one line instead:
+
+```text
+$ silence pytest uv run pytest -q
+ok   pytest (41s)
+```
+
+When it fails, you get the log's path and its last lines, which are usually all you need:
+
+```text
+$ silence pytest uv run pytest -q
+...  pytest 30s: ........................................F............... [ 45%]
+FAIL pytest (exit 1, 66s), full output: /home/me/app/var/tmp/pytest.log
+FAILED tests/test_billing.py::test_refund_rounds_down - assert 9.99 == 10.0
+1 failed, 412 passed in 65.80s
+```
+
+While a long step runs, one progress line every 30 seconds shows it is alive and how far it
+is (the log's latest percentage or `N/M` count), so a stuck run doesn't look like a quiet one.
+
+Everything else is passed through untouched: the command's environment, stdin, arguments,
+working directory and exit status are yours, and Ctrl-C or a SIGTERM stops the command and
+everything it started.
 
 ## Use
 
