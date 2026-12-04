@@ -1,0 +1,73 @@
+# The gate on every push and pull request, on every system silence runs on. Nothing here
+# calls a model: the live agent tests (tests/windows/agents-on-vm.sh, claude-live-on-vm.sh)
+# and the benchmark stay manual.
+name: gate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # `just quick`: format, lint and type checks. Their result does not depend on the system,
+  # so they run once.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: oven-sh/setup-bun@v2
+      - run: uv sync --frozen
+      - run: bun install --frozen-lockfile
+      - run: shellcheck bin/silence install.sh plugin/hooks/*.sh scripts/*.sh tests/windows/*.sh
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: bun run build
+      - run: bunx oxlint --deny-warnings npm
+      # Validates the plugin's manifests offline: no login, no model call.
+      - run: npm install --global @anthropic-ai/claude-code && claude plugin validate .
+
+  # `just test`: the sh runner under every POSIX shell the system has (macOS: its /bin/sh,
+  # bash 3.2, and zsh), the hook, the installer, the npm launcher.
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: oven-sh/setup-bun@v2
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install --yes --no-install-recommends dash zsh busybox
+      - run: uv sync --frozen
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: uv run pytest -q
+
+  # The cmd.exe runner's cases (what `just windows-test` runs in a VM), on a real Windows.
+  windows-cmd-runner:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests/windows/cases.cmd from C:\sac, where it expects its files
+        shell: cmd
+        run: |
+          mkdir C:\sac
+          copy bin\silence.cmd C:\sac\ >nul
+          copy tests\windows\*.cmd C:\sac\ >nul
+          mkdir var\tmp
+          cmd /d /c C:\sac\cases.cmd > var\tmp\windows-cases.txt 2>&1
+          exit /b 0
+      - run: python tests/windows/check_cases.py var/tmp/windows-cases.txt

@@ -10,12 +10,29 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 SH_RUNNER_PATH = REPOSITORY_ROOT / "bin" / "silence"
 HOOK_PATH = REPOSITORY_ROOT / "plugin" / "hooks" / "require-silence.sh"
 
-# Every POSIX shell the runner promises to work with that this machine has.
-POSIX_SHELL_COMMANDS = [
-    shell_command
-    for shell_command in (["dash"], ["bash", "--posix"], ["busybox", "sh"], ["zsh", "--emulate", "sh"])
-    if shutil.which(shell_command[0])
-]
+
+def list_posix_shell_commands() -> list[list[str]]:
+    """List the POSIX shells this machine has that the runner promises to work with.
+
+    The system `sh` comes last, unless it is one of the others under another name (Debian's
+    is dash): it is what the runner's `#!/bin/sh` gets, such as macOS's bash 3.2.
+
+    Returns:
+        One command line per shell, to run a script with.
+    """
+    shell_commands = [
+        shell_command
+        for shell_command in (["dash"], ["bash", "--posix"], ["busybox", "sh"], ["zsh", "--emulate", "sh"])
+        if shutil.which(shell_command[0])
+    ]
+    listed_shell_paths = {Path(shutil.which(shell_command[0]) or "").resolve() for shell_command in shell_commands}
+    system_shell_path = shutil.which("sh")
+    if system_shell_path and Path(system_shell_path).resolve() not in listed_shell_paths:
+        shell_commands.append(["sh"])
+    return shell_commands
+
+
+POSIX_SHELL_COMMANDS = list_posix_shell_commands()
 
 
 @dataclass(frozen=True, slots=True)
