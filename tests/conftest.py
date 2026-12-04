@@ -31,26 +31,28 @@ def list_posix_shell_commands() -> list[list[str]]:
     """List the POSIX shells this machine has that the runner promises to work with.
 
     The system `sh` comes last, unless it is one of the others under another name (Debian's
-    is dash): it is what the runner's `#!/bin/sh` gets, such as macOS's bash 3.2.
+    is dash): it is what the runner's `#!/bin/sh` gets, such as macOS's bash 3.2. On Windows,
+    the shells of Git for Windows (Git Bash), its sh among them.
 
     Returns:
         One command line per shell, to run a script with.
     """
-    shell_commands = [
-        shell_command
-        for shell_command in (["dash"], ["bash", "--posix"], ["busybox", "sh"], ["zsh", "--emulate", "sh"])
-        if shutil.which(shell_command[0])
-    ]
+    candidate_shell_commands = (["dash"], ["bash", "--posix"], ["busybox", "sh"], ["zsh", "--emulate", "sh"])
     if sys.platform == "win32":
-        # The runner's Windows shells are Git for Windows' (Git Bash); any other `bash` on
-        # PATH is WSL's launcher (System32, or an app alias in WindowsApps), which hangs here.
+        # Git for Windows' own binaries, by full path: any other `bash` on PATH is WSL's
+        # launcher (System32, or an app alias in WindowsApps), and Git's bin\bash.exe is a
+        # wrapper around usr\bin\bash.exe that hangs on a pipe.
         git_for_windows_root = find_git_for_windows_root()
+        if git_for_windows_root is None:
+            return []
+        git_binaries_directory = git_for_windows_root / "usr" / "bin"
         shell_commands = [
-            shell_command
-            for shell_command in shell_commands
-            if git_for_windows_root is not None
-            and git_for_windows_root in Path(shutil.which(shell_command[0]) or "").resolve().parents
+            [str(git_binaries_directory / f"{shell_command[0]}.exe"), *shell_command[1:]]
+            for shell_command in (*candidate_shell_commands, ["sh"])
+            if (git_binaries_directory / f"{shell_command[0]}.exe").exists()
         ]
+        return shell_commands
+    shell_commands = [shell_command for shell_command in candidate_shell_commands if shutil.which(shell_command[0])]
     listed_shell_paths = {Path(shutil.which(shell_command[0]) or "").resolve() for shell_command in shell_commands}
     system_shell_path = shutil.which("sh")
     if system_shell_path and Path(system_shell_path).resolve() not in listed_shell_paths:
@@ -146,7 +148,7 @@ def clean_environment(tmp_path: Path) -> dict[str, str]:
     return environment
 
 
-@pytest.fixture(params=POSIX_SHELL_COMMANDS, ids=lambda shell_command: shell_command[0])
+@pytest.fixture(params=POSIX_SHELL_COMMANDS, ids=lambda shell_command: Path(shell_command[0]).stem)
 def run_silence(request: pytest.FixtureRequest, project_directory: Path, clean_environment: dict[str, str]):
     shell_command: list[str] = request.param
 
