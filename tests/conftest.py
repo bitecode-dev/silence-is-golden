@@ -42,6 +42,17 @@ class RunnerResult:
     stderr: str
 
 
+@pytest.fixture(autouse=True)
+def forget_the_calling_git_repository(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Drop the GIT_* variables a git hook exports (GIT_DIR in a worktree's pre-push gate).
+
+    Inherited, they point every `git` the tests and the runner start at this repository
+    instead of the test's own, and the runner's logs land in this checkout's var/tmp.
+    """
+    for variable_name in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(variable_name)
+
+
 @pytest.fixture
 def project_directory(tmp_path: Path) -> Path:
     """A git repository with no settings, the runner's {top}."""
