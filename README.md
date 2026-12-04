@@ -62,14 +62,14 @@ three turns. Method, transcripts and how to rerun it:
 
 ```sh
 uv tool install silence-is-golden         # or: pipx install silence-is-golden
+npm install -g silence-is-golden-cli      # or: bun add -g silence-is-golden-cli
 ```
 
-The npm package (`silence-is-golden-cli`) is not published yet; until it is, install it from
-GitHub, and the same works for the latest unreleased version with uv:
+The latest unreleased version installs from GitHub:
 
 ```sh
-npm install -g github:bitecode-dev/silence-is-golden    # or: bun add -g github:bitecode-dev/silence-is-golden
 uv tool install git+https://github.com/bitecode-dev/silence-is-golden
+npm install -g github:bitecode-dev/silence-is-golden
 ```
 
 The runner is two plain scripts, `bin/silence` (POSIX sh: Linux, macOS, BSDs, WSL, Git Bash,
