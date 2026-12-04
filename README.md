@@ -51,11 +51,7 @@ it (2026-12-04, Claude Code 2.1.336):
   <img src="https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/assets/benchmark-time-light.svg" alt="Time the agent took: 1 min 42 s and 5.2 turns without silence, 1 min 13 s and 3.0 turns with it, means of 5 sessions each (minus 29 %)">
 </picture>
 
-Without silence, every agent trimmed the output itself (`| tail`, a log and a `grep`), still
-let 4,500 characters of compiler and test output into its context, and spent turns reading
-it; three of the five also ran the suite a second time with another feature set. With
-silence, each one ran two commands, read two `ok` lines (100 characters) and was done in
-three turns. Method, transcripts and how to rerun it:
+Method, transcripts and how to rerun it:
 [benchmark/ripgrep](https://github.com/bitecode-dev/silence-is-golden/blob/main/benchmark/ripgrep/README.md).
 
 ## Install
