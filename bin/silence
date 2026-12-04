@@ -7,7 +7,7 @@
 # the settings, their sources and their precedence.
 set -u
 
-silence_version=0.1.0
+silence_version=0.1.1
 default_progress_pattern='[0-9]+ ?%|[0-9]+/[0-9]+'
 known_settings="log_dir tail every progress verbose keep max_age max_size"
 

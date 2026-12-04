@@ -9,7 +9,7 @@ rem Every internal variable starts with _silence_: the command inherits this env
 setlocal EnableExtensions DisableDelayedExpansion
 if "%~1"=="--silence-internal-watch" goto :run_watcher
 
-set "_silence_version=0.1.0"
+set "_silence_version=0.1.1"
 set "_silence_script=%~f0"
 rem The raw command line, unquoted on purpose: quoted parts keep their & | < > literal.
 set _silence_args=%*

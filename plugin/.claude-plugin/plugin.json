@@ -1,6 +1,6 @@
 {
   "name": "silence-is-golden",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Make the agent run tests, linters, builds and installs through `silence`: one line on success, the log's tail on failure, the rest in a log file.",
   "homepage": "https://github.com/bitecode-dev/silence-is-golden",
   "repository": "https://github.com/bitecode-dev/silence-is-golden",

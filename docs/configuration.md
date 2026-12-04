@@ -16,7 +16,7 @@ place it came from:
 
 ```text
 $ SILENCE_KEEP=3 silence --tail 5 --show-config
-silence 0.1.0
+silence 0.1.1
 settings files, lowest precedence first:
   /home/me/.config/silence/config.toml (none)
   /home/me/app/.silence.toml (read)

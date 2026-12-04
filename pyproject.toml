@@ -1,6 +1,6 @@
 [project]
 name = "silence-is-golden"
-version = "0.1.0"
+version = "0.1.1"
 description = "Save money when using agents by telling your tools to shut up: run noisy commands with one line of output and the rest in a log."
 readme = "README.md"
 license = "MIT"

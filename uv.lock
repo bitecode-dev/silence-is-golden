@@ -104,7 +104,7 @@ wheels = [
 
 [[package]]
 name = "silence-is-golden"
-version = "0.1.0"
+version = "0.1.1"
 source = { editable = "." }
 
 [package.dev-dependencies]
