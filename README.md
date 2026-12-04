@@ -98,6 +98,10 @@ into your `AGENTS.md`.
 
 ## Use
 
+You don't type these yourself: once installed, your agent wraps its commands in `silence` on
+its own (the plugin or the `AGENTS.md` snippet tells it to). This is what it runs, and what
+you can run by hand, in a justfile, a Makefile or CI.
+
 ```text
 silence [options] <label> <command> [args...]
 ```
