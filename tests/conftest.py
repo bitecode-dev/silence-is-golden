@@ -12,6 +12,21 @@ SH_RUNNER_PATH = REPOSITORY_ROOT / "bin" / "silence"
 HOOK_PATH = REPOSITORY_ROOT / "plugin" / "hooks" / "require-silence.sh"
 
 
+def find_git_for_windows_root() -> Path | None:
+    """Return Git for Windows' install folder, the one holding cmd/git.exe, found from `git`.
+
+    Returns:
+        The folder, or None when `git` is not Git for Windows' (or not on PATH).
+    """
+    git_path = shutil.which("git")
+    if git_path is None:
+        return None
+    for folder in Path(git_path).resolve().parents:
+        if (folder / "cmd" / "git.exe").exists():
+            return folder
+    return None
+
+
 def list_posix_shell_commands() -> list[list[str]]:
     """List the POSIX shells this machine has that the runner promises to work with.
 
@@ -27,12 +42,14 @@ def list_posix_shell_commands() -> list[list[str]]:
         if shutil.which(shell_command[0])
     ]
     if sys.platform == "win32":
-        # The runner's Windows sh is Git Bash's; a `bash` in the Windows directory is WSL's.
-        windows_directory = Path(os.environ.get("SystemRoot", "C:/Windows")).resolve()
+        # The runner's Windows shells are Git for Windows' (Git Bash); any other `bash` on
+        # PATH is WSL's launcher (System32, or an app alias in WindowsApps), which hangs here.
+        git_for_windows_root = find_git_for_windows_root()
         shell_commands = [
             shell_command
             for shell_command in shell_commands
-            if windows_directory not in Path(shutil.which(shell_command[0]) or "").resolve().parents
+            if git_for_windows_root is not None
+            and git_for_windows_root in Path(shutil.which(shell_command[0]) or "").resolve().parents
         ]
     listed_shell_paths = {Path(shutil.which(shell_command[0]) or "").resolve() for shell_command in shell_commands}
     system_shell_path = shutil.which("sh")
