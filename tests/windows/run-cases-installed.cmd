@@ -4,8 +4,10 @@ rem which puts that install's folder first on PATH. Prints which silence.cmd cmd
 rem then the cases.
 setlocal EnableDelayedExpansion
 if "%~1"=="pypi" set "install_folder=%USERPROFILE%\.local\bin"
-if "%~1"=="npm" set "install_folder=%APPDATA%\npm"
-set "PATH=!install_folder!;C:\node;%PATH%"
+set "PATH=C:\node;%PATH%"
+rem npm's global folder: %APPDATA%\npm with Node's MSI installer, the Node folder with its zip.
+if "%~1"=="npm" for /f "delims=" %%P in ('npm prefix -g') do set "install_folder=%%P"
+set "PATH=!install_folder!;%PATH%"
 if exist C:\sac\silence.cmd del C:\sac\silence.cmd
 set "found_silence="
 for /f "delims=" %%S in ('where silence.cmd 2^>nul') do if not defined found_silence set "found_silence=%%S"
