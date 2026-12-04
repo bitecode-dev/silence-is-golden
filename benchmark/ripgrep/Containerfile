@@ -1,0 +1,14 @@
+# A fresh Linux with Rust and a ripgrep checkout whose crates are already downloaded:
+# what both benchmark runs start from. Setting this up is not part of what is measured.
+FROM docker.io/library/rust:1-slim-trixie
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN useradd --create-home bench && mkdir /work && chown bench /work
+USER bench
+# The toolchain stays in the image's read-only /usr/local; downloads and builds go to the user's.
+ENV CARGO_HOME=/home/bench/.cargo
+ARG RIPGREP_TAG=16.0.0
+RUN git clone --quiet --branch "$RIPGREP_TAG" --depth 1 https://github.com/BurntSushi/ripgrep /work/ripgrep \
+    && cd /work/ripgrep && cargo fetch --quiet
+WORKDIR /work/ripgrep
