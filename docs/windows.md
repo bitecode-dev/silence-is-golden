@@ -17,7 +17,9 @@ Git Bash or MSYS2; `SILENCE_SHELL=sh` or `SILENCE_SHELL=cmd` forces the choice.
 Output lines, the log's place and rotation, every setting, its option, variable and
 settings-file key, their precedence, `--show-config` and the exit statuses are the same as
 the sh runner's ([configuration.md](configuration.md)). The user settings file is
-`%USERPROFILE%\.config\silence\config.toml` (or under `%XDG_CONFIG_HOME%`).
+`%USERPROFILE%\.config\silence\config.toml` (or under `%XDG_CONFIG_HOME%`). Logs go to
+`{top}\var\tmp\<label>.log` by default; in `log_dir`, `~` is `%USERPROFILE%` and `/` may be
+written for `\` (`~/.cache/silence/{project}` is `C:\Users\<you>\.cache\silence\<repository>`).
 
 ## What differs, and why
 

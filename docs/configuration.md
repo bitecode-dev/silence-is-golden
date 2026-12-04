@@ -83,6 +83,10 @@ same time write the same file: give parallel steps their own labels.
 A central log directory works too: `log_dir = "~/.cache/silence/{project}"` keeps every
 repository's logs out of its tree, one folder per repository name.
 
+On Windows the same settings give the same places, with backslashes: the default is
+`{top}\var\tmp`, `~` is `%USERPROFILE%`, and `/` may be written for `\`, so the setting above
+logs to `C:\Users\<you>\.cache\silence\<repository>\`.
+
 ## Exit statuses
 
 - the command's own status, whatever it is;
