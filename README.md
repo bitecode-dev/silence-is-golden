@@ -169,22 +169,6 @@ Options win over variables, variables over the repository's file, and that over 
 `silence --show-config` prints every setting, its value and where it came from. The details,
 and what differs on Windows, are in [docs/configuration.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/configuration.md).
 
-## Make your agent use it
-
-Telling an agent once is not enough: it forgets, and it runs `pytest` bare the moment a
-test fails. This repository is also a plugin for Claude Code and Codex, and an extension for
-Gemini CLI, that makes the runner the only way (installed as shown in [Install](#install)):
-
-- a **hook** refuses a test suite, linter, type checker, build or install that does not go
-  through `silence`, and tells the agent the exact command to run instead;
-- a **skill** teaches it what to wrap, how to label steps, and how to read a log on failure
-  (grep for what the tail lacks, never the whole file);
-- a few lines of **context** at session start name the runner, so the hook rarely has to say no.
-
-The three agents share one hook script and one skill. Other agents get the same rules from
-the snippet in [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md),
-to paste into your `AGENTS.md`; the page also describes what the hook refuses and how to tune it.
-
 ## Documentation
 
 - [docs/configuration.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/configuration.md): settings, files, precedence, log rotation.
