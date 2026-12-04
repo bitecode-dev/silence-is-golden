@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/assets/icon.svg" width="128" height="128" alt="A gold coin stamped with a terminal prompt whose output is struck through"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/assets/icon.svg" width="128" height="128" alt="A terminal prompt whose underscore is a closed zipper, on a gold tile"></p>
 
 <h1 align="center">Silence is golden</h1>
 

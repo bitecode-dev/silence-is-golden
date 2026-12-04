@@ -1,29 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
-  <title id="title">Silence is golden: a gold coin stamped with a terminal prompt whose output is muted</title>
+  <title id="title">Silence is golden: a terminal prompt whose underscore is a closed zipper, on a gold tile</title>
   <defs>
-    <radialGradient id="coin-face" cx="38%" cy="32%" r="75%">
-      <stop offset="0" stop-color="#fff3b0"/>
-      <stop offset="0.45" stop-color="#f4c542"/>
-      <stop offset="1" stop-color="#b8860b"/>
-    </radialGradient>
-    <linearGradient id="coin-rim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ffe58a"/>
-      <stop offset="0.5" stop-color="#c9961a"/>
-      <stop offset="1" stop-color="#7a5a06"/>
+    <!-- In the drawing's coordinates, so even a shape with no height gets the gradient. -->
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="256" y2="256">
+      <stop offset="0" stop-color="#ffe28a"/>
+      <stop offset="0.5" stop-color="#f2b929"/>
+      <stop offset="1" stop-color="#b07d0c"/>
     </linearGradient>
   </defs>
-  <circle cx="128" cy="128" r="120" fill="url(#coin-rim)"/>
-  <circle cx="128" cy="128" r="104" fill="url(#coin-face)"/>
-  <circle cx="128" cy="128" r="104" fill="none" stroke="#8a6508" stroke-width="3" stroke-dasharray="2 7" opacity="0.55"/>
-  <!-- the prompt: a chevron and a cursor -->
-  <path d="M74 92 L110 120 L74 148" fill="none" stroke="#5a3f00" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="122" y="136" width="56" height="14" rx="7" fill="#5a3f00"/>
-  <!-- the output that never comes: three muted lines, struck through -->
-  <g stroke="#8a6508" stroke-width="7" stroke-linecap="round" opacity="0.45">
-    <line x1="74" y1="176" x2="182" y2="176"/>
-    <line x1="74" y1="194" x2="160" y2="194"/>
+  <rect x="16" y="16" width="224" height="224" rx="56" fill="url(#gold)"/>
+  <!-- the prompt's chevron -->
+  <path d="M58 84 L104 120 L58 156" fill="none" stroke="#1d1f24" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- the underscore, zipped shut: the track, its teeth, the slider and its pull ring -->
+  <g stroke="#1d1f24" stroke-linecap="round" stroke-width="7">
+    <line x1="116" y1="172" x2="196" y2="172"/>
+    <line x1="122" y1="162" x2="122" y2="182"/>
+    <line x1="136" y1="162" x2="136" y2="182"/>
+    <line x1="150" y1="162" x2="150" y2="182"/>
+    <line x1="164" y1="162" x2="164" y2="182"/>
+    <line x1="178" y1="162" x2="178" y2="182"/>
   </g>
-  <line x1="62" y1="208" x2="196" y2="162" stroke="#5a3f00" stroke-width="9" stroke-linecap="round"/>
-  <!-- shine -->
-  <path d="M60 86 A78 78 0 0 1 120 46" fill="none" stroke="#fffbe0" stroke-width="7" stroke-linecap="round" opacity="0.8"/>
+  <rect x="190" y="158" width="24" height="28" rx="6" fill="#1d1f24"/>
+  <circle cx="202" cy="200" r="9" fill="none" stroke="#1d1f24" stroke-width="6"/>
 </svg>
