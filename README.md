@@ -60,6 +60,23 @@ three turns. Method, transcripts and how to rerun it:
 
 ## Install
 
+The quickest way: give your coding agent this prompt.
+
+```text
+Install silence-is-golden (https://github.com/bitecode-dev/silence-is-golden) and make it the
+way you run noisy commands here. Read its README, then:
+1. Install the `silence` runner with whichever this machine has: uv, npm, or the curl | sh line
+   (on Windows, uv or npm). Check that `silence --version` works in a new shell.
+2. If you are Claude Code, install its plugin: `claude plugin marketplace add
+   bitecode-dev/silence-is-golden`, then `claude plugin install silence-is-golden@silence-is-golden`,
+   and tell me to restart the session. Any other agent: add the snippet from its docs/agents.md
+   to this project's AGENTS.md.
+3. From now on, run tests, linters, type checkers, builds and installs as
+   `silence <label> <command...>`, and on a failure read only what the printed tail lacks.
+```
+
+Or by hand:
+
 ```sh
 curl -fsSL https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/install.sh | sh
 uv tool install silence-is-golden         # or: pipx install silence-is-golden
