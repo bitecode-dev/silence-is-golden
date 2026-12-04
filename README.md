@@ -75,35 +75,25 @@ way you run noisy commands here. Read its README, then:
    `silence <label> <command...>`, and on a failure read only what the printed tail lacks.
 ```
 
-Or by hand, in two steps. First the runner, one of:
+Or by hand:
 
 ```sh
+# the runner, one of:
 curl -fsSL https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/install.sh | sh
 uv tool install silence-is-golden         # or: pipx install silence-is-golden
 npm install -g silence-is-golden-cli      # or: bun add -g silence-is-golden-cli
-```
-
-Any one of them is enough. The first needs neither Python nor Node: it puts the released
-`silence` script in `~/.local/bin` (`SILENCE_INSTALL_DIR` changes the folder, `SILENCE_VERSION`
-the version; [install.sh](https://github.com/bitecode-dev/silence-is-golden/blob/main/install.sh)).
-On Windows, use uv or npm: they also install the cmd.exe runner.
-
-Then, for Claude Code, the plugin that makes your agent use it ([what it does](#make-your-agent-use-it)).
-Inside a Claude Code session:
-
-```text
-/plugin marketplace add bitecode-dev/silence-is-golden
-/plugin install silence-is-golden@silence-is-golden
-```
-
-or from a terminal, then restart the session:
-
-```sh
+# then, for Claude Code, the plugin that makes your agent use it (restart the session after):
 claude plugin marketplace add bitecode-dev/silence-is-golden
 claude plugin install silence-is-golden@silence-is-golden
 ```
 
-Other agents: paste the snippet from [docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md)
+The curl line needs neither Python nor Node: it puts the released `silence` script in
+`~/.local/bin` (`SILENCE_INSTALL_DIR` changes the folder, `SILENCE_VERSION` the version;
+[install.sh](https://github.com/bitecode-dev/silence-is-golden/blob/main/install.sh)). On
+Windows, use uv or npm: they also install the cmd.exe runner. Inside a Claude Code session the
+plugin lines are `/plugin marketplace add …` and `/plugin install …`; [what the plugin
+does](#make-your-agent-use-it). Other agents: paste the snippet from
+[docs/agents.md](https://github.com/bitecode-dev/silence-is-golden/blob/main/docs/agents.md)
 into your `AGENTS.md`.
 
 The latest unreleased version installs from GitHub:
