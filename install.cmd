@@ -39,7 +39,10 @@ for /f "delims=" %%I in ('call "!SILENCE_INSTALL_DIR!\silence.cmd" --version') d
 rem The user PATH, read and written in the registry (setx would cut it at 1024 characters).
 set "silence_user_path="
 for /f "tokens=2,*" %%A in ('reg query HKCU\Environment /v Path 2^>nul ^| findstr /i /r /c:"^ *Path "') do set "silence_user_path=%%B"
-echo ;!silence_user_path!; | find /i ";!SILENCE_INSTALL_DIR!;" >nul || (
+rem Whether the folder is on it: removing ";<folder>;" (case-insensitive) changes the text. No
+rem pipe here: each side of a pipe is a new cmd.exe, without this script's delayed expansion.
+set "silence_path_check=;!silence_user_path!;"
+if /i "!silence_path_check:;%SILENCE_INSTALL_DIR%;=!"=="!silence_path_check!" (
     if defined silence_user_path (
         reg add HKCU\Environment /v Path /t REG_EXPAND_SZ /d "!SILENCE_INSTALL_DIR!;!silence_user_path!" /f >nul
     ) else (
