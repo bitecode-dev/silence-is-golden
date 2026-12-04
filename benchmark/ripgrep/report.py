@@ -240,6 +240,7 @@ def render_condition_comparison_chart(
     subtitle: str,
     session_values_by_condition: dict[str, list[float]],
     value_label_by_condition: dict[str, str],
+    footnote: str,
     theme: ChartTheme,
 ) -> str:
     """Render a horizontal bar chart comparing the two conditions on one measure, as SVG.
@@ -251,16 +252,17 @@ def render_condition_comparison_chart(
         subtitle: Second line: the change and what was run.
         session_values_by_condition: The measure of every session, for `plain` and `silence`.
         value_label_by_condition: The label printed after each bar.
+        footnote: Line under the bars: what was measured and how.
         theme: Light or dark colors.
 
     Returns:
         A standalone SVG document.
     """
-    chart_width, label_column_width, value_label_width = 680, 150, 210
+    chart_width, label_column_width, value_label_width = 720, 150, 190
     bar_height, bar_gap, plot_top = 30, 14, 70
     plot_width = chart_width - label_column_width - value_label_width - 24
     largest_value = max(max(session_values) for session_values in session_values_by_condition.values())
-    chart_height = plot_top + len(CONDITIONS) * (bar_height + bar_gap) + 10
+    chart_height = plot_top + len(CONDITIONS) * (bar_height + bar_gap) + 34
     font = "font-family=\"-apple-system, 'Segoe UI', system-ui, Helvetica, Arial, sans-serif\""
     svg_elements = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{chart_width}" height="{chart_height}" '
@@ -281,7 +283,8 @@ def render_condition_comparison_chart(
             f'stroke="{theme.surface}" stroke-width="2"/>'
             for session_value in session_values
         ]
-        label_x = baseline_x + plot_width * max(session_values) / largest_value + 12
+        # The labels share one column past the plot, clear of the dots.
+        label_x = baseline_x + plot_width + 24
         svg_elements += [
             f'<text x="{baseline_x - 10}" y="{text_y:.1f}" text-anchor="end" {font} font-size="14" '
             f'fill="{theme.text_primary}">{CONDITION_LABEL_BY_CONDITION[condition]}</text>',
@@ -294,6 +297,9 @@ def render_condition_comparison_chart(
     svg_elements.append(
         f'<line x1="{baseline_x}" y1="{plot_top - 4}" x2="{baseline_x}" y2="{plot_bottom + 4}" '
         f'stroke="{theme.baseline}" stroke-width="1"/>'
+    )
+    svg_elements.append(
+        f'<text x="16" y="{chart_height - 14}" {font} font-size="12" fill="{theme.text_secondary}">{footnote}</text>'
     )
     svg_elements.append("</svg>")
     return "\n".join(svg_elements) + "\n"
@@ -337,8 +343,8 @@ def write_benchmark_charts(sessions_by_condition: dict[str, list[BenchmarkSessio
     first_session = sessions_by_condition["plain"][0]
     session_count = len(sessions_by_condition["plain"])
     what_ran = (
-        f"mean of {session_count} fresh sessions each (dots) · ripgrep {first_session.environment['ripgrep_version']} "
-        f"build + tests · {first_session.model}"
+        f"bars: mean of {session_count} fresh sessions, dots: each session · "
+        f"ripgrep {first_session.environment['ripgrep_version']} build + tests · {first_session.model}"
     )
 
     def describe_mean_change(values_by_condition: dict[str, list[float]]) -> str:
@@ -348,8 +354,8 @@ def write_benchmark_charts(sessions_by_condition: dict[str, list[BenchmarkSessio
 
     token_change = describe_mean_change(tokens_by_condition)
     cost_change = describe_mean_change(cost_by_condition)
-    token_subtitle = f"{token_change} tokens, {cost_change} cost · {what_ran}"
-    time_subtitle = f"{describe_mean_change(seconds_by_condition)} · {what_ran}"
+    token_subtitle = f"{token_change} tokens, {cost_change} cost"
+    time_subtitle = f"{describe_mean_change(seconds_by_condition)} time"
     for theme_name, theme in (("light", LIGHT_THEME), ("dark", DARK_THEME)):
         token_chart = render_condition_comparison_chart(
             "Tokens the agent consumed",
@@ -360,6 +366,7 @@ def write_benchmark_charts(sessions_by_condition: dict[str, list[BenchmarkSessio
                 f"${statistics.mean(cost_by_condition[condition]):.3f}"
                 for condition in CONDITIONS
             },
+            what_ran,
             theme,
         )
         time_chart = render_condition_comparison_chart(
@@ -371,6 +378,7 @@ def write_benchmark_charts(sessions_by_condition: dict[str, list[BenchmarkSessio
                 f"{statistics.mean(turns_by_condition[condition]):.1f} turns"
                 for condition in CONDITIONS
             },
+            what_ran,
             theme,
         )
         (assets_dir / f"benchmark-tokens-{theme_name}.svg").write_text(token_chart)

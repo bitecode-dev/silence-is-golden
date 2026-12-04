@@ -35,6 +35,29 @@ Everything else is passed through untouched: the command's environment, stdin, a
 working directory and exit status are yours, and Ctrl-C or a SIGTERM stops the command and
 everything it started.
 
+## Measured
+
+Fresh agents (Claude Code, claude-opus-5-5, no memory or settings) built ripgrep 16.0.0 and
+ran its test suite in a fresh Linux container, five sessions without silence and five with
+it (2026-12-04, Claude Code 2.1.336):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/assets/benchmark-tokens-dark.svg">
+  <img src="https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/assets/benchmark-tokens-light.svg" alt="Tokens the agent consumed: 108k and $0.130 without silence, 59k and $0.082 with it, means of 5 sessions each (minus 46 % tokens, minus 37 % cost)">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/assets/benchmark-time-dark.svg">
+  <img src="https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/assets/benchmark-time-light.svg" alt="Time the agent took: 1 min 42 s and 5.2 turns without silence, 1 min 13 s and 3.0 turns with it, means of 5 sessions each (minus 29 %)">
+</picture>
+
+Without silence, every agent trimmed the output itself (`| tail`, a log and a `grep`), still
+let 4,500 characters of compiler and test output into its context, and spent turns reading
+it; three of the five also ran the suite a second time with another feature set. With
+silence, each one ran two commands, read two `ok` lines (100 characters) and was done in
+three turns. Method, transcripts and how to rerun it:
+[benchmark/ripgrep](https://github.com/bitecode-dev/silence-is-golden/blob/main/benchmark/ripgrep/README.md).
+
 ## Install
 
 ```sh
