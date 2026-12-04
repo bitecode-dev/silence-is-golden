@@ -4,7 +4,7 @@ silence := justfile_directory() / "bin/silence"
 quick:
     @{{silence}} uv-sync uv sync --frozen
     @{{silence}} bun-install bun install --frozen-lockfile
-    @{{silence}} shellcheck sh -c "shellcheck bin/silence plugin/hooks/*.sh scripts/*.sh"
+    @{{silence}} shellcheck sh -c "shellcheck bin/silence install.sh plugin/hooks/*.sh scripts/*.sh"
     @{{silence}} ruff-format uv run ruff format --check .
     @{{silence}} ruff uv run ruff check .
     @{{silence}} tsc bun run build

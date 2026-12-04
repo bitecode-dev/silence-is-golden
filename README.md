@@ -61,9 +61,15 @@ three turns. Method, transcripts and how to rerun it:
 ## Install
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/bitecode-dev/silence-is-golden/main/install.sh | sh
 uv tool install silence-is-golden         # or: pipx install silence-is-golden
 npm install -g silence-is-golden-cli      # or: bun add -g silence-is-golden-cli
 ```
+
+Any one of them is enough. The first needs neither Python nor Node: it puts the released
+`silence` script in `~/.local/bin` (`SILENCE_INSTALL_DIR` changes the folder, `SILENCE_VERSION`
+the version; [install.sh](https://github.com/bitecode-dev/silence-is-golden/blob/main/install.sh)).
+On Windows, use uv or npm: they also install the cmd.exe runner.
 
 The latest unreleased version installs from GitHub:
 
