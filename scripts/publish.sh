@@ -10,8 +10,9 @@
 # The tokens come from the desktop keyring, never from a file or the command line:
 #   PyPI  service https://upload.pypi.org/legacy/  user __token__   (an API token, pypi-...)
 #   npm   service https://registry.npmjs.org/      user npm         (an access token, npm_...)
-# Save one with `keyring set <service> <user>` (it asks, input hidden). npm also wants the
-# account's one-time code: asked for right before the upload, in the terminal or in a window.
+# Save one with `keyring set <service> <user>` (it asks, input hidden). npm also asks for the
+# account's one-time code right before the upload, in the terminal or in a window: leave it
+# empty when the token bypasses two-factor authentication.
 # --dry-run builds and checks everything but uploads nothing (and asks for no code).
 set -eu
 
@@ -44,16 +45,18 @@ read_keyring_token() {
 }
 
 # Ask for the npm account's one-time code: in the terminal when there is one, else a window.
+# Prints nothing when left empty (a token that bypasses two-factor authentication needs none).
 read_npm_one_time_code() {
     if [ -t 0 ]; then
-        printf 'npm one-time code (2FA) for %s %s: ' "$npm_package" "$version" >&2
+        printf 'npm one-time code (2FA) for %s %s, empty if the token bypasses 2FA: ' "$npm_package" "$version" >&2
         IFS= read -r one_time_code
     else
         one_time_code=$(zenity --entry --title="npm publish $npm_package $version" \
-            --text="One-time code from your authenticator:" 2>/dev/null) || fail "no one-time code given"
+            --text="One-time code from your authenticator (empty if the token bypasses 2FA):" 2>/dev/null) ||
+            fail "cancelled, nothing published"
     fi
     case $one_time_code in
-        [0-9][0-9][0-9][0-9][0-9][0-9]) printf '%s' "$one_time_code" ;;
+        "" | [0-9][0-9][0-9][0-9][0-9][0-9]) printf '%s' "$one_time_code" ;;
         *) fail "a one-time code is 6 digits" ;;
     esac
 }
@@ -88,7 +91,9 @@ publish_to_npm() {
         "$silence" npm-publish npm publish --userconfig "$npm_config_file" --access public --dry-run
     else
         one_time_code=$(read_npm_one_time_code)
-        "$silence" npm-publish npm publish --userconfig "$npm_config_file" --access public --otp "$one_time_code"
+        set -- --userconfig "$npm_config_file" --access public
+        [ -z "$one_time_code" ] || set -- "$@" --otp "$one_time_code"
+        "$silence" npm-publish npm publish "$@"
         echo "published npm $npm_package $version: https://www.npmjs.com/package/$npm_package"
     fi
     unset NPM_TOKEN
