@@ -59,8 +59,10 @@ def test_runner_kind_follows_platform_and_overrides(platform, environment, expec
 
 
 def test_cmd_invocation_quotes_only_what_cmd_would_split_or_interpret():
+    silence_arguments = ["test", "--tail=1", "npm", "run", "a b", "x&y", 'say "hi"', "", "a=b,c;d"]
+
     invocation = call_runner_module(
-        'runner.buildRunnerInvocation("cmd", "C:\\\\pkg", ["test", "--tail=1", "npm", "run", "a b", "x&y", "say \\"hi\\"", "", "a=b,c;d"])'
+        f'runner.buildRunnerInvocation("cmd", "C:\\\\pkg", {json.dumps(silence_arguments)})'
     )
 
     assert invocation == {
